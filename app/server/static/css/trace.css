@@ -4,19 +4,21 @@
 
 .trace-head h2, .sessions-head h2 {
   margin: 0;
-  font: 650 10px/1 var(--mono);
+  font: 700 10.5px/1 var(--sans);
   text-transform: uppercase;
-  letter-spacing: .12em;
-  color: var(--muted);
+  letter-spacing: .16em;
+  color: var(--accent-3);
+  text-shadow: 0 0 10px rgba(var(--accent-3-rgb), .55);
 }
 
 .ghost {
   border: none;
   background: none;
   color: var(--faint);
-  font: 11px/1 var(--mono);
+  font: 10.5px/1 var(--mono);
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 7px;
+  padding: 4px 6px;
   border-radius: 6px;
   transition: color .15s, background .15s;
 }
@@ -90,7 +92,7 @@
 
 button.ev-head { cursor: default; }
 .ev[data-nested="1"] > button.ev-head { cursor: pointer; }
-.ev[data-nested="1"] > button.ev-head:hover { background-color: rgba(133, 158, 214, .06); }
+.ev[data-nested="1"] > button.ev-head:hover { background-color: rgba(var(--line-rgb), .06); }
 button.ev-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* A folded group says how many steps it holds, and a caret shows it opens. */
@@ -131,7 +133,7 @@ button.ev-head:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 .ev[data-kind="error"] > .ev-head {
   border-left-color: var(--err);
-  background-image: linear-gradient(90deg, rgba(255, 127, 138, .12), transparent);
+  background-image: linear-gradient(90deg, rgba(var(--err-rgb), .12), transparent);
 }
 
 .ev[data-kind="security"] > .ev-head {
