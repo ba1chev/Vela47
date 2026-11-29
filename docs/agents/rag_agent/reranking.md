@@ -6,19 +6,22 @@ It runs as the Reranking layer, after the security layer, in one structured mode
 
 ## What the model sees
 
-The system prompt asks the model to score every numbered passage from 0 to 10 by how well it answers the query, to judge only what the passage itself says, and to judge its meaning rather than whether it repeats the query's words. It closes with the reply's shape and an example. The passages follow in one message:
+The system prompt asks the model to score every numbered passage from 0 to 10 by how well it answers the query, to read the line above each passage as the document and section it comes from, to judge only what the passage itself says, and to judge its meaning rather than whether it repeats the query's words. It closes with the reply's shape and an example. The passages follow in one message:
 
 ```text
 QUERY: How often must it be calibrated?
 SAME QUERY, WITH ITS REFERENCES RESOLVED: How often must the ACME-7 sensor be calibrated?
 
 PASSAGES:
-[1] The ACME-7 sensor is calibrated every 90 days by the facilities team...
+[1] sensors.md › Sensors › ACME-7 › Calibration
+The ACME-7 sensor is calibrated every 90 days by the facilities team...
 
 [2] ...
 ```
 
-Passages are judged against the question as asked. The rewrite from the Query layer is shown on a second line only when there is one and it differs from the question, to resolve what "it" refers to. Each passage is cut to its first 500 characters and shown under its number, without its document's title.
+Passages are judged against the question as asked. The rewrite from the Query layer is shown on a second line only when there is one and it differs from the question, to resolve what "it" refers to. Each passage is shown under its number, its document's title and the path of the headings it sits under, read from the chunk's metadata, then whole, up to 1,000 characters, above the 800 a chunk holds at most.
+
+Both were measured on the retrieval eval. Passages used to be cut to their first 500 characters with no title: the two relevant chunks reranking dropped both held their answer after character 500, a `## Hotfix` section that begins near the end of a chunk about teardown, so the model never saw it. Shown whole and under their section, reranking dropped none of the 43, and a relevant chunk was kept in 0.93 of the questions instead of 0.88.
 
 ## The scores
 
@@ -59,7 +62,7 @@ The scores are kept in `RagContext.relevance`, keyed by chunk id. Generation cop
 | Candidates judged | 12 | `RagPolicyFull` |
 | Passages kept, at most | 4 | `RagPolicyFull`, `RagRerankingLayer` |
 | Lowest score kept | 4 | `RagPolicyFull`, `RagRerankingLayer` |
-| Characters of a passage shown | 500 | `RagRerankingLayer.PASSAGE_CHARS` |
+| Characters of a passage shown, at most | 1,000 | `RagRerankingLayer.PASSAGE_CHARS` |
 | Score range | 0 to 10 | `RagRelevanceScore` |
 | Temperature | 0.1 | `build_rag_agent` |
 | Reasoning | off | `ModelConfig.think` default |
@@ -85,6 +88,14 @@ Tests: `tests/unit/agents/rag_agent/test_rag_layers.py` and `tests/unit/server/b
 
 The model call is reported inside the Reranking layer with its configuration, the prompt, the schema's name, the reply, the tokens used and the time taken. The Scores record that follows holds how many candidates were kept, the range of the scores, the threshold and the top-n, and every candidate in retrieval order with its rank, its score and whether it was kept, beyond the top four or below the threshold. A reply that could not be read is an Unreadable scores record instead, marked as an error, with the validation error and the raw reply. The layer itself reports how many passages were kept, and "not reranked" when no scores were recorded.
 
-## Not measured yet
+## Measured
 
-How often the passage that answers a question survives reranking has not been measured. The live evaluation checks that reranking produced scores rather than falling back, and that the final answers hold the expected facts.
+The retrieval eval (see [retrieval](retrieval.md#measured)) also records what reranking keeps. On Bedrock, on 29 November 2026, over 43 questions, with passages cut to 500 characters and untitled (before) and whole under their document and section (now), both after the switch to relative score fusion:
+
+| | All | Lexical | Paraphrased | Bulgarian |
+|---|---|---|---|---|
+| A relevant chunk among the kept passages | 0.88 → 0.93 | 1.00 → 1.00 | 0.86 → 0.91 | 0.50 → 0.75 |
+| Share of the kept passages that are relevant | 0.35 → 0.35 | 0.41 → 0.36 | 0.33 → 0.35 | 0.25 → 0.31 |
+| A relevant candidate not kept | 0.05 → 0.00 | 0.00 → 0.00 | 0.05 → 0.00 | 0.25 → 0.00 |
+
+Reranking now keeps every relevant chunk retrieval finds; what it misses, retrieval missed first. It keeps up to 4 passages and a question has 1 or 2 relevant chunks, so the precision is low by construction and a lower bound: a passage counts as relevant only when it holds the case's phrase, and a neighbouring passage may answer as well.
