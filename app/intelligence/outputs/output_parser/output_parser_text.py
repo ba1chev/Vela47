@@ -16,9 +16,5 @@ class OutputParserText(OutputParserBase):
         return OutputParserType.TEXT
 
     def parse(self, message: MessageAI) -> OutputText:
-        content = (
-            message.content
-            if isinstance(message.content, str)
-            else str(message.content)
-        )
+        content = message.text
         return OutputText(raw = message, text = content)
