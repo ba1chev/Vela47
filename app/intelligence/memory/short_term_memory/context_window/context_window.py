@@ -28,12 +28,13 @@ class ContextWindow:
 
     def update(self) -> None:
         messages = self._memory.get_all()
-        if len(self._memory) >= self._max_window_size:
-            if self._policy is None:
+        if self._policy is None:
+            if len(self._memory) >= self._max_window_size:
                 raise RuntimeError(
                     "ContextWindow reached capacity but no policy is set. "
                     "Inject a policy via set_policy() before calling update()."
                 )
+        elif self._policy.applies(messages, self._max_window_size):
             operations = self._policy.resolve(messages, self._max_window_size)
             messages = self._operation_manager.apply(operations, messages)
         self._buffer = messages
