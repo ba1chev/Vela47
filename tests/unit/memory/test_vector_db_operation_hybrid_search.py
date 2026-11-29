@@ -1,4 +1,5 @@
 from app.intelligence.messages import MessageSystem
+from app.intelligence.tracing import TracingService
 from app.intelligence.memory import HybridSearchPolicy
 from app.intelligence.memory import VectorDbMemoryEntry
 from app.intelligence.memory import VectorDbOperationType
@@ -27,6 +28,17 @@ class TestVectorDbOperationHybridSearch:
     def test_an_exact_word_lifts_an_entry_that_meaning_alone_ranks_low(self):
         found = VectorDbOperationHybridSearch("E1042", [1.0, 0.0, 0.0], 2).apply(ENTRIES)
         assert ERROR in found
+
+    def test_a_match_on_a_common_word_does_not_outrank_a_match_in_meaning(self):
+        found = VectorDbOperationHybridSearch("where is the deploy script", [0.0, 0.2, 1.0], 1).apply(ENTRIES)
+        assert found == [ERROR]
+
+    def test_the_fusion_is_traced_with_its_keyword_weight(self):
+        tracer = TracingService()
+        with tracer.step("Search", "retrieval"):
+            VectorDbOperationHybridSearch("deploy", [1.0, 0.0, 0.0], 2, keyword_weight = 0.3).apply(ENTRIES)
+        (fusion,) = [current.payload for current in tracer.events() if current.label == "Fusion"]
+        assert fusion["keyword_weight"] == 0.3 and fusion["ranking"][0]["keyword_rank"] == 1
 
     def test_top_k_caps_the_result(self):
         assert len(VectorDbOperationHybridSearch("deploy", [1.0, 0.0, 0.0], 1).apply(ENTRIES)) == 1
