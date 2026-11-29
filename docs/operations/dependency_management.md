@@ -18,6 +18,8 @@ Every dependency is pinned to an exact version or digest, so a build is repeatab
 
 The production image installs `requirements.txt` only. Test tools stay out of it.
 
+A package another one pulls in is pinned too when a new release of it breaks the build. `lxml`, which `python-docx` needs, is pinned to 6.2.0: 6.2.1 came out without a wheel for Python 3.15 on arm64, so pip tried to compile it in the image and failed for want of the libxml2 headers. Lift the pin once a release ships that wheel.
+
 ## Updating
 
 1. Dependabot opens a pull request, or you change a pin by hand on a `fix/` or `infra/` branch.
