@@ -6,11 +6,11 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: none;
-  border-radius: 9px;
+  border-radius: 8px;
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -28,7 +28,7 @@
 
 /* The header keeps its height: the toggle is taller than the text beside it, so it
    gives the difference back in margin. Its left edge lines up with the rail below. */
-.sessions > .sessions-head { padding-left: 13px; }
+.sessions > .sessions-head { padding-left: 11px; }
 .sidebar-toggle { margin-block: -6.5px; }
 .sessions > .sessions-head h2 { flex: 1; }
 
@@ -36,9 +36,9 @@
    lays out as it always did. */
 .sessions-rail {
   position: absolute;
-  top: 49px;
+  top: 41px;
   left: 0;
-  width: 58px;
+  width: 54px;
   display: none;
   flex-direction: column;
   align-items: center;
@@ -57,12 +57,12 @@
 }
 
 @media (min-width: 1101px) {
-  .app {
-    transition: grid-template-columns .36s cubic-bezier(.2, .8, .2, 1);
+  .app[data-sidebar="collapsed"] {
+    grid-template-columns: 56px minmax(0, 1fr) 0px;
   }
 
-  .app[data-sidebar="collapsed"] {
-    grid-template-columns: 60px minmax(0, 1fr) 320px;
+  .app[data-sidebar="collapsed"][data-trace="open"] {
+    grid-template-columns: 56px minmax(0, 1fr) 360px;
   }
 
   .sessions { position: relative; }
@@ -71,7 +71,7 @@
      mid-slide: the panel's clip cuts them off instead. */
   .sessions > .sessions-head,
   .sessions-body,
-  .knowledge { min-width: 270px; }
+  .knowledge { min-width: 246px; }
 
   .sessions-rail { display: flex; }
 
