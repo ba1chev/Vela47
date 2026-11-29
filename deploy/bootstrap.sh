@@ -11,7 +11,7 @@
 #   4. shared/iam: the permissions of vela47-role and the boundary of every role the pipeline creates
 #   5. shared/artifacts and shared/ecr: the bucket of the releases and the image repositories
 #
-# What only GitHub can hold is printed at the end. See docs/open_id_connect.md and docs/deployment_order.md.
+# What only GitHub can hold is printed at the end. See docs/operations/open_id_connect.md and docs/operations/deployment_order.md.
 set -euo pipefail
 
 REGION="eu-central-1"
