@@ -34,6 +34,10 @@ class TestVectorDbOperationSearch:
         result = VectorDbOperationSearch(query_vector = [1.0, 0.0], top_k = 3).apply([])
         assert result == []
 
+    def test_scored_pairs_each_entry_with_its_similarity(self):
+        scored = VectorDbOperationSearch(query_vector = [1.0, 0.0, 0.0], top_k = 2).scored(ENTRIES)
+        assert scored[0][0].message.content == "Python basics" and scored[0][1] == 1.0
+
     def test_operation_type(self):
         op = VectorDbOperationSearch(query_vector = [1.0], top_k = 1)
         assert op.operation_type == VectorDbOperationType.SEARCH
