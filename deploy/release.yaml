@@ -4,7 +4,7 @@
 # the kind of change it carries (see docs/operations/change_management.md):
 #   infrastructure: none | additive | breaking
 #   database:       none | expand | contract
-version: 2.3.0
+version: 2.4.0
 infrastructure: none
 database: none
-summary: Compact subagent context by clearing older tool results, and run every tool result through middleware
+summary: Fuse dense and BM25 retrieval by relative score, and show the reranker whole passages under their document and section
