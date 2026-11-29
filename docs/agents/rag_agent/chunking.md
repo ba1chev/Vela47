@@ -94,7 +94,7 @@ On 80 documents stitched from four random sections of the project's technical do
 | Greedy pass over the same costs | 14–18% | |
 | A* without embeddings (paragraph breaks only) | 50–53% | |
 
-Most of the gain comes from the extension cost; the depth term adds little on this corpus. How the chunking affects retrieval recall has not been measured yet.
+Most of the gain comes from the extension cost; the depth term adds little on this corpus. Retrieval recall over chunks cut this way is measured in [retrieval](retrieval.md#measured); how another chunker would change it has not been measured yet.
 
 The price is a second embedding pass at upload. A 63 KB document of 700 sentences takes about 15 s more to index in development, against about 4 s for its chunks, while the search itself takes 0.2 s.
 

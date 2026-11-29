@@ -46,6 +46,24 @@ def reciprocal_rank_fusion(rankings: list[list[T]], rank_constant: int = 60) -> 
     return [current_item for current_item, _ in reciprocal_rank_scores(rankings, rank_constant)]
 
 
+def relative_score_fusion(rankings: list[list[tuple[T, float]]], weights: list[float]) -> list[tuple[T, float]]:
+    scores: dict[int, float] = {}
+    items: dict[int, T] = {}
+
+    for current_ranking, current_weight in zip(rankings, weights):
+        if not current_ranking:
+            continue
+        values = [current_score for _, current_score in current_ranking]
+        low, high = min(values), max(values)
+        for current_item, current_score in current_ranking:
+            key = id(current_item)
+            items[key] = current_item
+            normalised = (current_score - low) / (high - low) if high > low else 1.0
+            scores[key] = scores.get(key, 0.0) + current_weight * normalised
+
+    return [(items[current_key], scores[current_key]) for current_key in sorted(scores, key = scores.get, reverse = True)]
+
+
 def describe_entry(entry: Any, score: Optional[float] = None, **extra: Any) -> dict[str, Any]:
     metadata = entry.metadata
     described: dict[str, Any] = {

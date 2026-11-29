@@ -25,11 +25,13 @@ class RagRerankingLayer(RagLayerBase):
     VectorDbOperationRerank and VectorDbOperationFilter, and sorting is stable.
 
     Passages are judged against the question as asked, with the rewrite shown only to
-    resolve references. A reply that cannot be parsed keeps the candidates in
-    retrieval order with relevance left empty, which is how the trace shows reranking
-    was skipped."""
+    resolve references. Each is shown whole, up to PASSAGE_CHARS, above the longest
+    chunk, under the title of its document and the section it sits in, so an answer at
+    the end of a chunk is seen and a short passage keeps its context. A reply that
+    cannot be parsed keeps the candidates in retrieval order with relevance left empty,
+    which is how the trace shows reranking was skipped."""
 
-    PASSAGE_CHARS = 500
+    PASSAGE_CHARS = 1_000
 
     def __init__(self, model: ModelFoundation, top_n: int = 4, min_score: int = 4) -> None:
         self._model: ModelFoundation = model
@@ -41,6 +43,10 @@ class RagRerankingLayer(RagLayerBase):
     @property
     def layer_type(self) -> RagLayerType:
         return RagLayerType.RERANKING
+
+    def _passage_header(self, entry: VectorDbMemoryEntry) -> str:
+        section = entry.metadata.section if entry.metadata is not None else None
+        return " › ".join(current for current in (entry.message.name, section) if current)
 
     def _passage_text(self, entry: VectorDbMemoryEntry) -> str:
         content = entry.message.text
@@ -58,7 +64,8 @@ class RagRerankingLayer(RagLayerBase):
             lines.append(f"SAME QUERY, WITH ITS REFERENCES RESOLVED: {context.query}")
         lines.extend(["", "PASSAGES:"])
         for number, current_entry in enumerate(context.candidates, start = 1):
-            lines.append(f"[{number}] {self._passage_text(current_entry)}")
+            lines.append(f"[{number}] {self._passage_header(current_entry)}")
+            lines.append(self._passage_text(current_entry))
             lines.append("")
         return "\n".join(lines)
 

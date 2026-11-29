@@ -162,7 +162,19 @@ class TestRagRerankingLayer:
         report = model.calls[0][0][1].content
         assert "QUERY: How do I fix it?" in report and "How do I fix E1042?" in report
 
+    def test_each_passage_is_shown_whole_under_its_document_and_section(self):
+        text = "# Guide\n\n## Errors\n\n" + "Error E1042 means the RDS secret could not be read. " * 12
+        entry = RagIndexer(RagChunkerRecursive(chunk_chars = 900, overlap_chars = 0), FakeEmbeddings(), RagMetadataAttacher(FAKE_TOPIC_INDEX, FakeEmbeddings())).index("d2", "guide.md", text)[0]
+        model = FakeModel([self.scores((1, 9))])
+        RagRerankingLayer(model).execute(make_context(candidates = [entry]))
+        report = model.calls[0][0][1].content
+        assert "[1] guide.md › Guide › Errors\n" in report and entry.message.text in report
 
+    def test_a_passage_without_a_section_is_headed_by_its_document(self):
+        entry = VectorDbMemoryEntry(message = MessageSystem(content = "Backups are kept for 14 days.", id = "n-0", name = "notes.txt"), vector = [1.0])
+        model = FakeModel([self.scores((1, 9))])
+        RagRerankingLayer(model).execute(make_context(candidates = [entry]))
+        assert "[1] notes.txt\nBackups are kept" in model.calls[0][0][1].content
 class TestRagGenerationLayer:
     def test_its_type_is_generation(self):
         assert RagGenerationLayer(FakeModel()).layer_type is RagLayerType.GENERATION

@@ -50,9 +50,9 @@ Diagram of ingestion and the semantic chunker, once drawn:
 | Layer | What it does |
 |---|---|
 | Query | Rewrites a follow-up into a standalone question from the conversation, for example "how do I fix it?" into "how do I fix error E1042?" |
-| Retrieval | Searches for both the question and its rewrite. Each search ranks the chunks by embedding similarity and by BM25 keyword score and fuses the two rankings by reciprocal rank; the two searches are fused again into 12 candidates |
+| Retrieval | Searches for both the question and its rewrite. Each search scores the chunks by embedding similarity and by BM25 keyword score and adds the two, scaled to [0, 1], BM25 at half weight; the two searches are fused by reciprocal rank into 12 candidates |
 | Security | Inspects the question for jailbreaking, and earlier answers and the candidates for poisoning |
-| Reranking | The model scores every candidate from 0 to 10 in one structured call; those scoring 4 or more are kept, at most 4 |
+| Reranking | The model scores every candidate, shown whole under its document and section, from 0 to 10 in one structured call; those scoring 4 or more are kept, at most 4 |
 | Generation | Streams the answer from the kept passages, citing them as `[n]`. With no passage left, it answers as a general assistant and says the answer does not come from the documents |
 
 ## Deep agent

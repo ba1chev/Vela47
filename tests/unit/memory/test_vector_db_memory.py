@@ -46,9 +46,12 @@ class TestVectorDbMemory:
         memory = VectorDbMemory(embeddings, "Instruct: find it\nQuery: {query}")
         memory.add_entries(make_entries(embeddings, "deploy script", "find instruct query"))
         embeddings.calls.clear()
-        found = memory.search_entries("deploy", 2, HybridSearchPolicy())
+        tracer = TracingService()
+        with tracer.step("Search", "retrieval"):
+            memory.search_entries("deploy", 2, HybridSearchPolicy())
+        (keywords,) = [current.payload for current in tracer.events() if current.label == "Keyword ranking"]
         assert embeddings.calls == [["Instruct: find it\nQuery: deploy"]]
-        assert found[0].message.content == "deploy script"
+        assert keywords["terms"] == ["deploy"] and keywords["matched"] == 1
 
 
 class TestVectorDbMemoryTrace:

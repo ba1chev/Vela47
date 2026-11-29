@@ -25,7 +25,7 @@ class VectorDbOperationKeywordSearch(VectorDbOperation):
     def operation_type(self) -> VectorDbOperationType:
         return VectorDbOperationType.KEYWORD_SEARCH
 
-    def apply(self, entries: list[VectorDbMemoryEntry]) -> list[VectorDbMemoryEntry]:
+    def scored(self, entries: list[VectorDbMemoryEntry]) -> list[tuple[VectorDbMemoryEntry, float]]:
         scores = VectorDbKeywordIndex(entries).scores(self._query)
         ranked = sorted(
             (current_pair for current_pair in zip(scores, range(len(entries))) if current_pair[0] > 0.0),
@@ -39,4 +39,7 @@ class VectorDbOperationKeywordSearch(VectorDbOperation):
             "matched": len(ranked),
             "ranking": [describe_entry(entries[current_index], score) for score, current_index in ranked[:RANKING_TRACE_LIMIT]]
         })
-        return [entries[current_index] for _, current_index in ranked[:self._top_k]]
+        return [(entries[current_index], score) for score, current_index in ranked[:self._top_k]]
+
+    def apply(self, entries: list[VectorDbMemoryEntry]) -> list[VectorDbMemoryEntry]:
+        return [current for current, _ in self.scored(entries)]
