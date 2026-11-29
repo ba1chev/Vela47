@@ -21,7 +21,7 @@ from app.intelligence.agents.deep_agent.operation_layers.operation_decomposition
 from app.intelligence.agents.deep_agent.operation_context import OperationContext
 from app.intelligence.agents.deep_agent.operation_layers.operation_layer_type import OperationType
 from app.intelligence.agents.deep_agent.operation_layers.operation_layer_base import OperationLayerBase
-from app.intelligence.agents.deep_agent.operation_layers.operation_decomposition.operation_decomposition_layer import OperationDecompositionLayer
+from app.intelligence.agents.deep_agent.operation_layers.operation_decomposition.operation_decomposition_layer import WORKSPACE_SUBAGENT_TYPES, ISOLATED_SUBAGENT_TYPES, OperationDecompositionLayer
 from app.intelligence.agents.deep_agent.operation_layers.operation_security.operation_security_layer import OperationSecurityLayer
 from app.intelligence.agents.deep_agent.prompts.merging_system_prompt import MERGING_SYSTEM_PROMPT
 from app.intelligence.agents.deep_agent.operation_layers.operation_merging.operation_merging_layer import OperationMergingLayer
@@ -37,6 +37,7 @@ from app.intelligence.agents.deep_agent.prompts.subagent_report_prompt import SU
 from app.intelligence.agents.deep_agent.operation_layers.operation_subagents.operation_subagent import OperationSubagent
 from app.intelligence.agents.deep_agent.operation_layers.operation_subagents.operation_subagents_factory.operation_subagent_factory_base import OperationSubagentFactoryBase
 from app.intelligence.agents.deep_agent.prompts.subagent_task_template import SUBAGENT_TASK_TEMPLATE
+from app.intelligence.agents.deep_agent.prompts.subagent_inputs_template import SUBAGENT_INPUTS_TEMPLATE, SUBAGENT_INPUT_REPORT_TEMPLATE
 from app.intelligence.agents.deep_agent.prompts.subagent_peer_prompt import SUBAGENT_PEER_PROMPT
 from app.intelligence.agents.deep_agent.prompts.subagent_peer_message_template import SUBAGENT_PEER_MESSAGE_TEMPLATE
 from app.intelligence.agents.deep_agent.operation_layers.operation_subagents.operation_layer_subagents import OperationSubagentsLayer
@@ -130,6 +131,8 @@ __all__ = [
     "OperationContext",
     "OperationType",
     "OperationLayerBase",
+    "WORKSPACE_SUBAGENT_TYPES",
+    "ISOLATED_SUBAGENT_TYPES",
     "OperationDecompositionLayer",
     "OperationSecurityLayer",
     "MERGING_SYSTEM_PROMPT",
@@ -147,6 +150,8 @@ __all__ = [
     "OperationSubagent",
     "OperationSubagentFactoryBase",
     "SUBAGENT_TASK_TEMPLATE",
+    "SUBAGENT_INPUTS_TEMPLATE",
+    "SUBAGENT_INPUT_REPORT_TEMPLATE",
     "SUBAGENT_PEER_PROMPT",
     "SUBAGENT_PEER_MESSAGE_TEMPLATE",
     "OperationSubagentsLayer",
