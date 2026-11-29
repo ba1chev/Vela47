@@ -1606,6 +1606,24 @@ function drawRoadside() {
         sceneContext.restore();
         drawLamp(x, y, nearness, side);
       } else {
+        const bed = (sidewalk - road) * 0.42;
+        sceneContext.fillStyle = "#f1d4e2";
+        sceneContext.strokeStyle = SCENE.outline;
+        sceneContext.lineWidth = Math.max(0.6, nearness * 1.5);
+        sceneContext.beginPath();
+        sceneContext.ellipse(x, y, bed, bed * 0.3, 0, 0, Math.PI * 2);
+        sceneContext.fill();
+        sceneContext.stroke();
+        sceneContext.fillStyle = "#3a1f34";
+        sceneContext.beginPath();
+        sceneContext.ellipse(x, y, bed * 0.78, bed * 0.22, 0, 0, Math.PI * 2);
+        sceneContext.fill();
+        sceneContext.fillStyle = "#3f9a7a";
+        for (const [dx, dy] of [[-0.45, -0.05], [0.4, 0], [-0.15, 0.08], [0.2, -0.08]]) {
+          sceneContext.beginPath();
+          sceneContext.ellipse(x + bed * dx, y + bed * dy, bed * 0.16, bed * 0.07, 0, 0, Math.PI * 2);
+          sceneContext.fill();
+        }
         const sprite = palmSprites[side < 0 ? 0 : 1];
         const height = sceneHeight * 0.36 * nearness;
         const width = height * sprite.width / sprite.height;
@@ -1764,38 +1782,18 @@ function paintCityBuilding(context, random, side, order, z0, z1, h) {
       polygon(context, quad,
         isLit ? SCENE.windows[random() < 0.8 ? 0 : Math.floor(random() * SCENE.windows.length)] : "rgba(30, 12, 58, .85)");
       polygon(context, [cityPoint(side * CITY.facade, floor + 0.1, u0), cityPoint(side * CITY.facade, floor + 0.1, u1)], null, "rgba(20, 6, 36, .35)");
-      polygon(context, [
-        cityPoint(side * CITY.facade, floor + 0.25, along(u0 - 0.02)), cityPoint(side * CITY.facade, floor + 0.25, along(u1 + 0.02)),
-        cityPoint(inset(0.05), floor + 0.24, along(u1 + 0.02)), cityPoint(inset(0.05), floor + 0.24, along(u0 - 0.02)),
-      ], "rgba(255, 236, 244, .7)", "rgba(20, 6, 36, .5)");
+      if (!balconies) {
+        const lip = floor + 0.215;
+        polygon(context, [cityPoint(side * CITY.facade, lip, u0), cityPoint(side * CITY.facade, lip, u1), cityPoint(inset(0.035), lip, u1), cityPoint(inset(0.035), lip, u0)], shade, "rgba(20, 6, 36, .55)");
+        polygon(context, [cityPoint(inset(0.035), lip, u0), cityPoint(inset(0.035), lip + 0.025, u0), cityPoint(inset(0.035), lip + 0.025, u1), cityPoint(inset(0.035), lip, u1)], "#fbe8f3", "rgba(20, 6, 36, .55)");
+      }
       const airConditioner = !balconies && random() < 0.18;
       if (!balconies && !airConditioner && z0 < 3 && random() < 0.6) {
         cityLife.windows.push({ quad, box: boxOf(quad), z: (u0 + u1) / 2, side, order, phase: random() * 20000, period: 9000 + random() * 14000 });
       }
-      if (airConditioner) {
-        polygon(context, [
-          cityPoint(side * CITY.facade, floor - 0.02, u0 + 0.02), cityPoint(side * CITY.facade, floor - 0.02, u1 - 0.02),
-          cityPoint(inset(0.07), floor - 0.02, u1 - 0.02), cityPoint(inset(0.07), floor - 0.02, u0 + 0.02),
-          cityPoint(inset(0.07), floor - 0.14, u0 + 0.02), cityPoint(side * CITY.facade, floor - 0.14, u0 + 0.02),
-        ], "#dcd2e8", SCENE.outline);
-      }
+      if (airConditioner) paintAirConditioner(context, side, (u0 + u1) / 2, floor, inset);
     }
-    if (balconies) {
-      polygon(context, [
-        cityPoint(side * CITY.facade, floor - 0.03, z0 + 0.04), cityPoint(side * CITY.facade, floor - 0.03, z1 - 0.04),
-        cityPoint(inset(0.11), floor - 0.03, z1 - 0.04), cityPoint(inset(0.11), floor - 0.03, z0 + 0.04),
-      ], "rgba(255, 230, 240, .55)", SCENE.outline);
-      context.strokeStyle = "rgba(255, 246, 250, .8)";
-      context.lineWidth = 1;
-      context.beginPath();
-      context.moveTo(...cityPoint(inset(0.11), floor + 0.16, z0 + 0.04));
-      context.lineTo(...cityPoint(inset(0.11), floor + 0.16, z1 - 0.04));
-      for (let post = z0 + 0.04; post <= z1 - 0.04; post += 0.05) {
-        context.moveTo(...cityPoint(inset(0.11), floor - 0.03, post));
-        context.lineTo(...cityPoint(inset(0.11), floor + 0.16, post));
-      }
-      context.stroke();
-    }
+    if (balconies) paintBalcony(context, side, z0 + 0.05, z1 - 0.05, floor, lit, shade);
   }
 
   const shops = Math.max(1, Math.round(length / 0.7));
@@ -1844,6 +1842,43 @@ function paintCityBuilding(context, random, side, order, z0, z1, h) {
       phase: random() * 10000,
     });
   }
+}
+
+// A small air conditioner under a window: a box hanging from the wall, seen from below
+// as the camera is, so its underside, its face and the end towards the viewer show.
+function paintAirConditioner(context, side, z, floor, inset) {
+  const half = 0.035;
+  const wall = side * CITY.facade;
+  const out = inset(0.06);
+  const bottom = floor - 0.12;
+  const top = floor - 0.03;
+  polygon(context, [cityPoint(wall, bottom, z - half), cityPoint(wall, bottom, z + half), cityPoint(out, bottom, z + half), cityPoint(out, bottom, z - half)], "#9a8aae", SCENE.outline);
+  polygon(context, [cityPoint(out, bottom, z - half), cityPoint(out, top, z - half), cityPoint(out, top, z + half), cityPoint(out, bottom, z + half)], "#e6dcef", SCENE.outline);
+  polygon(context, [cityPoint(wall, bottom, z - half), cityPoint(wall, top, z - half), cityPoint(out, top, z - half), cityPoint(out, bottom, z - half)], "#c8b8d8", SCENE.outline);
+  context.strokeStyle = "rgba(60, 40, 90, .5)";
+  context.lineWidth = 1;
+  context.beginPath();
+  for (const slat of [0.3, 0.5, 0.7]) {
+    context.moveTo(...cityPoint(out, bottom + (top - bottom) * slat, z - half * 0.7));
+    context.lineTo(...cityPoint(out, bottom + (top - bottom) * slat, z + half * 0.7));
+  }
+  context.stroke();
+}
+
+// A solid art deco balcony running along a floor: a slab, then a parapet wall set out
+// from the facade with a bright coping and a pinstripe, and the end wall nearest the
+// viewer joining it to the facade. The parapet hides the lower part of the windows
+// behind it, as it would from the street; the far end wall faces away and is not seen.
+function paintBalcony(context, side, z0, z1, floor, lit, shade) {
+  const out = side * (CITY.facade - 0.12);
+  const wall = side * CITY.facade;
+  const bottom = floor - 0.05;
+  const top = floor + 0.1;
+  polygon(context, [cityPoint(wall, bottom, z0), cityPoint(wall, bottom, z1), cityPoint(out, bottom, z1), cityPoint(out, bottom, z0)], shade, SCENE.outline);
+  polygon(context, [cityPoint(out, bottom, z0), cityPoint(out, top, z0), cityPoint(out, top, z1), cityPoint(out, bottom, z1)], "#f3e2f2", SCENE.outline);
+  polygon(context, [cityPoint(out, top - 0.025, z0), cityPoint(out, top, z0), cityPoint(out, top, z1), cityPoint(out, top - 0.025, z1)], "#ffffff");
+  polygon(context, [cityPoint(out, bottom + 0.04, z0), cityPoint(out, bottom + 0.055, z0), cityPoint(out, bottom + 0.055, z1), cityPoint(out, bottom + 0.04, z1)], lit);
+  polygon(context, [cityPoint(wall, bottom, z0), cityPoint(wall, top, z0), cityPoint(out, top, z0), cityPoint(out, bottom, z0)], "#d7c3dc", SCENE.outline);
 }
 
 // What shows of a building's front, towards the viewer: its name in neon along the top,
@@ -1999,7 +2034,7 @@ function samplePoints([x0, y0, x1, y1]) {
 // of lights) and erases what of it is behind a nearer building: the building's front
 // face, and its facade up to the depth of the thing. Done on a scratch canvas the size
 // of the thing, so only its own pixels are touched.
-function paintBehindBuildings(context, item) {
+function paintBehindBuildings(context, item, keep = false) {
   const [x0, y0, x1, y1] = item.box.map((value, index) => (index < 2 ? Math.floor(value) - 2 : Math.ceil(value) + 2));
   const width = Math.max(1, x1 - x0);
   const height = Math.max(1, y1 - y0);
@@ -2010,12 +2045,66 @@ function paintBehindBuildings(context, item) {
   scratchContext.translate(-x0, -y0);
   item.draw(scratchContext);
   scratchContext.globalCompositeOperation = "destination-out";
+  eraseNearerBuildings(scratchContext, item);
+  if (context) context.drawImage(scratch, x0, y0);
+  if (keep) item.bitmap = { canvas: scratch, x: x0, y: y0 };
+}
+
+function eraseNearerBuildings(context, item) {
   for (const building of cityBuildings) {
     if (building.z0 >= item.z || (item.side && building.side !== item.side)) continue;
-    polygon(scratchContext, building.front, "#000");
-    polygon(scratchContext, facadeQuad(building.side, building.z0, Math.min(building.z1, item.z), 0, building.h), "#000");
+    polygon(context, building.front, "#000");
+    polygon(context, facadeQuad(building.side, building.z0, Math.min(building.z1, item.z), 0, building.h), "#000");
   }
-  context.drawImage(scratch, x0, y0);
+}
+
+// A palm on the sidewalk sways every frame. Its scratch canvas has room for the sway,
+// a mask erases what of it is behind nearer buildings, and the nearer things it
+// overlaps are drawn again on top from their bitmaps, so it stays in its place in depth.
+function prepareSwayingPalm(palm) {
+  const margin = 14;
+  const [bx0, by0, bx1, by1] = palm.box;
+  const x0 = Math.floor(bx0) - margin;
+  const y0 = Math.floor(by0) - margin;
+  const width = Math.ceil(bx1 - bx0) + margin * 2;
+  const height = Math.ceil(by1 - by0) + margin * 2;
+  const scratch = document.createElement("canvas");
+  scratch.width = width;
+  scratch.height = height;
+  const mask = document.createElement("canvas");
+  mask.width = width;
+  mask.height = height;
+  const maskContext = mask.getContext("2d");
+  maskContext.translate(-x0, -y0);
+  eraseNearerBuildings(maskContext, palm);
+  const reach = [x0, y0, x0 + width, y0 + height];
+  palm.swaying = {
+    scratch, mask, x: x0, y: y0,
+    nearer: cityFront.filter((item) => item !== palm && item.z < palm.z && item.bitmap && overlaps(item.box, reach)),
+  };
+}
+
+function drawSwayingPalms(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  for (const palm of cityFront) {
+    if (!palm.swaying) continue;
+    const { scratch, mask, x, y, nearer } = palm.swaying;
+    const context = scratch.getContext("2d");
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = "source-over";
+    context.clearRect(0, 0, scratch.width, scratch.height);
+    context.translate(palm.base[0] - x, palm.base[1] - y);
+    context.rotate(Math.sin(seconds * 0.8 + palm.phase) * 0.014 + Math.sin(seconds * 2.1 + palm.phase) * 0.004);
+    context.translate(-palm.base[0] + x, -palm.base[1] + y);
+    context.translate(-x, -y);
+    palm.draw(context);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = "destination-out";
+    context.drawImage(mask, 0, 0);
+    context.globalCompositeOperation = "source-over";
+    sceneContext.drawImage(scratch, x, y);
+    for (const item of nearer) sceneContext.drawImage(item.bitmap.canvas, item.bitmap.x, item.bitmap.y);
+  }
 }
 
 // Whether something drawn every frame would be hidden at that place: by a nearer
@@ -2139,13 +2228,52 @@ function lampItem(side, z) {
   };
 }
 
+// The square bed a palm is planted in: a pale curb, dark soil, a little grass and a
+// few flowers, flat on the sidewalk around the trunk.
+function treePitItem(side, z) {
+  const x = side * CITY.walk;
+  const corners = (half) => [cityPoint(x - half, 0, z - half), cityPoint(x + half, 0, z - half), cityPoint(x + half, 0, z + half), cityPoint(x - half, 0, z + half)];
+  const outer = corners(0.16);
+  const inner = corners(0.125);
+  const random = seeded(Math.round(z * 1000) + (side > 0 ? 7 : 3));
+  const unit = cityUnit(z);
+  return {
+    z: z + 0.001, side, occluder: false,
+    box: boxOf(outer).map((value, index) => value + (index < 2 ? -unit * 0.05 : unit * 0.05)),
+    footprint: boxOf(outer),
+    draw: (context) => {
+      polygon(context, outer, "#f1d4e2", SCENE.outline);
+      polygon(context, inner, "#3a1f34", "rgba(20, 6, 36, .6)");
+      context.lineCap = "round";
+      for (let tuft = 0; tuft < 14; tuft += 1) {
+        const [tx, ty] = cityPoint(x + (random() * 2 - 1) * 0.11, 0, z + (random() * 2 - 1) * 0.11);
+        const size = unit * (0.02 + random() * 0.02);
+        context.strokeStyle = random() < 0.6 ? "#3f9a7a" : "#2c6e5c";
+        context.lineWidth = Math.max(1, unit * 0.006);
+        context.beginPath();
+        context.moveTo(tx - size * 0.5, ty - size);
+        context.lineTo(tx, ty);
+        context.lineTo(tx + size * 0.4, ty - size * 1.1);
+        context.stroke();
+      }
+      for (let flower = 0; flower < 5; flower += 1) {
+        const [fx, fy] = cityPoint(x + (random() * 2 - 1) * 0.1, 0, z + (random() * 2 - 1) * 0.1);
+        context.fillStyle = ["#ff5fa8", "#ffd65a", "#ff8fd0"][flower % 3];
+        context.beginPath();
+        context.arc(fx, fy - unit * 0.015, Math.max(1.2, unit * 0.009), 0, Math.PI * 2);
+        context.fill();
+      }
+    },
+  };
+}
+
 function palmItem(side, z) {
   const sprite = palmSprites[side < 0 ? 1 : 0];
   const [x, y] = cityPoint(side * CITY.walk, 0, z);
   const height = y - cityPoint(side * CITY.walk, 2.5, z)[1];
   const width = height * sprite.width / sprite.height;
   return {
-    z, side, occluder: true,
+    z, side, occluder: true, palm: true, base: [x, y], phase: z * 2.3 + side,
     box: [x - width / 2, y - height, x + width / 2, y],
     covers: [[x - width * 0.07, y - height * 0.7, x + width * 0.13, y], [x - width * 0.45, y - height, x + width * 0.45, y - height * 0.45]],
     footprint: [x - width * 0.06, y - height * 0.5, x + width * 0.06, y],
@@ -2308,7 +2436,10 @@ function paintSidewalks(context) {
   for (let index = 0; index < 8; index += 1) {
     const z = CITY.end - 0.35 - index * 0.45;
     if (z < 0.7) break;
-    for (const side of [-1, 1]) cityFront.push(index % 2 ? lampItem(side, z) : palmItem(side, z));
+    for (const side of [-1, 1]) {
+      if (index % 2) cityFront.push(lampItem(side, z));
+      else cityFront.push(treePitItem(side, z), palmItem(side, z));
+    }
   }
   cityFront.push(trafficLightItem(1, CITY.crossing + 0.32), trafficLightItem(-1, CITY.crossing + 0.32));
   cityFront.push(signpostItem(-1, 1.55, "speed"), signpostItem(1, 1.5, "oneway"));
@@ -2332,7 +2463,8 @@ function paintSidewalks(context) {
   }
 
   cityFront.sort((a, b) => b.z - a.z);
-  for (const item of cityFront) paintBehindBuildings(context, item);
+  for (const item of cityFront) paintBehindBuildings(item.palm ? null : context, item, !item.palm);
+  for (const item of cityFront) if (item.palm) prepareSwayingPalm(item);
 }
 
 function paintCity(context) {
@@ -2488,6 +2620,7 @@ function drawCity(time) {
   drawGlints(time);
   drawVessels(time);
   sceneContext.drawImage(cityLayer.canvas, 0, 0);
+  drawSwayingPalms(time);
   drawNeonFlicker(time);
   drawCityLife(time);
 }
