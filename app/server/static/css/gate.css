@@ -22,6 +22,16 @@
   animation: lift .7s var(--ease) both;
 }
 
+/* Signing in: the card lifts away while the view drives into the city. */
+.gate[data-leaving="1"] .gate-card {
+  animation: gate-leave .45s var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes gate-leave {
+  to { opacity: 0; transform: translateY(-16px) scale(.95); }
+}
+
 .gate-head {
   display: flex;
   align-items: center;
