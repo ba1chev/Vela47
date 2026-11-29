@@ -13,3 +13,4 @@ class ContextWindowOperationType(Enum):
     SUMMARIZE = 4
     TRUNCATE = 5
     FLATTEN = 6
+    CLEAR_TOOL_RESULTS = 7
