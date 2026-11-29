@@ -8,7 +8,7 @@
   .brand-dot::after, .orb span, .orb::after,
   .thinking i, .msg, .ev, .ev[data-live="1"] > .ev-head .dot,
   .answer, .jump, .scrim, .source[data-flash="1"], .trace-toggle[data-live="1"]::after,
-  .chat-head h1, .gate-head h1, .account-menu > * {
+  .chat-head h1, .gate-head h1, .account-menu > *, .gate[data-leaving="1"] .gate-card {
     animation: none;
   }
   .thinking i { opacity: .7; }
