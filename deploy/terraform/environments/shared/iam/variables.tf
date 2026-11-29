@@ -22,7 +22,7 @@ variable "name" {
 }
 
 variable "ci_role_name" {
-  description = "Role GitHub Actions assumes through OpenID Connect, created by hand (see docs/open_id_connect.md)"
+  description = "Role GitHub Actions assumes through OpenID Connect, created by hand (see docs/operations/open_id_connect.md)"
   type        = string
   default     = "vela47-role"
 }
