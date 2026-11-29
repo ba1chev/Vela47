@@ -1,4 +1,3 @@
-import pytest
 import pathlib
 import tempfile
 
@@ -189,10 +188,13 @@ class TestOperationSubagentsLayerPeering:
         make_peered_layer(factory).execute(make_typed_context(OperationSubagentType.CODE, OperationSubagentType.RESEARCH))
         assert factory.peer_tools == [None, None]
 
-    def test_a_failed_coder_cannot_be_messaged(self):
+    def test_a_step_after_a_failed_coder_is_not_run(self):
         factory = StubSubagentFactory(fail_types = [OperationSubagentType.CODE])
-        make_peered_layer(factory).execute(make_typed_context(OperationSubagentType.CODE, OperationSubagentType.TEST))
-        assert factory.peer_tools == [None, None]
+        context = make_typed_context(OperationSubagentType.CODE, OperationSubagentType.TEST)
+        make_peered_layer(factory).execute(context)
+        assert factory.peer_tools == [None]
+        assert [current.status for current in context.results] == ["error", "error"]
+        assert context.results[1].content == "Not run: this step builds on step 1 (CODE), which failed."
 
     def test_the_message_reaches_the_coder_and_its_answer_comes_back(self):
         factory = StubSubagentFactory(peer_messages = ["f(2) returns 5, expected 4"])
@@ -217,11 +219,13 @@ class TestOperationSubagentsLayerPeering:
         assert [r.status for r in context.results] == ["success", "success"]
         assert factory.peer_tools == [None, None] and pool.available == 1
 
-    def test_a_full_pool_without_a_kept_coder_still_raises(self):
+    def test_a_full_pool_without_a_kept_coder_fails_only_that_step(self):
         pool = make_pool(1)
         pool.acquire()
-        with pytest.raises(RuntimeError, match = "No sandbox slot available"):
-            make_peered_layer(StubSubagentFactory(), pool).execute(make_typed_context(OperationSubagentType.TEST))
+        context = make_typed_context(OperationSubagentType.TEST)
+        make_peered_layer(StubSubagentFactory(), pool).execute(context)
+        (result,) = context.results
+        assert result.status == "error" and "No sandbox slot available" in result.content
 
     def test_a_newer_coder_replaces_the_older_one_and_frees_its_slot(self):
         pool = make_pool(2)
@@ -328,3 +332,76 @@ class TestOperationSubagentsLayerPeering:
         assert "The worker who wrote the code" in tester_model.calls[0][0][0].content
         tool_result = tester_model.calls[1][0][-1]
         assert tool_result.status == "success" and "Changed double to return x * 2." in tool_result.content
+
+
+def make_graph_context(*tasks):
+    return OperationContext(goal = MessageHuman(content = "goal"), tasks = [
+        OperationTask(id = f"t{index}", step_index = index, subagent_type = current_type,
+            instruction = f"task {index}", depends_on = [f"t{current}" for current in depends_on])
+        for index, (current_type, depends_on) in enumerate(tasks)
+    ])
+
+
+R, C, T = OperationSubagentType.RESEARCH, OperationSubagentType.CODE, OperationSubagentType.TEST
+
+
+class TestOperationSubagentsLayerGraph:
+    def test_independent_tasks_run_at_the_same_time(self):
+        factory = StubSubagentFactory(delay_seconds = 0.2)
+        OperationSubagentsLayer(factory, make_pool(3)).execute(make_graph_context((R, []), (R, []), (R, [])))
+        starts, ends = [current[1] for current in factory.runs], [current[2] for current in factory.runs]
+        assert max(starts) < min(ends)
+
+    def test_at_most_max_parallel_tasks_run_at_once(self):
+        factory = StubSubagentFactory(delay_seconds = 0.05)
+        OperationSubagentsLayer(factory, make_pool(3), max_parallel = 1).execute(make_graph_context((R, []), (R, [])))
+        (_, _, first_end), (_, second_start, _) = sorted(factory.runs, key = lambda current: current[1])
+        assert second_start >= first_end
+
+    def test_a_task_waits_for_its_dependencies_and_receives_their_reports(self):
+        factory = StubSubagentFactory()
+        OperationSubagentsLayer(factory, make_pool(3)).execute(make_graph_context((R, []), (C, [0])))
+        research, coder = factory.agents
+        assert research.received == ["task 0"]
+        assert coder.received[0].startswith("Reports of the earlier steps your task builds on:\n\nStep 1 (RESEARCH): task 0\nReport (success): did task 0\nChecked by the system: checked by a stub")
+        assert coder.received[0].endswith("task 1")
+
+    def test_research_never_receives_reports_even_when_told_it_depends_on_one(self):
+        factory = StubSubagentFactory()
+        OperationSubagentsLayer(factory, make_pool(3)).execute(make_graph_context((R, []), (R, [0])))
+        assert [current.received for current in factory.agents] == [["task 0"], ["task 1"]]
+
+    def test_tasks_without_dependencies_listed_run_in_order_without_reports(self):
+        factory = StubSubagentFactory(delay_seconds = 0.02)
+        OperationSubagentsLayer(factory, make_pool(3)).execute(make_context(3))
+        assert [current.received for current in factory.agents] == [["task 0"], ["task 1"], ["task 2"]]
+        assert [current[1] for current in factory.runs] == sorted(current[1] for current in factory.runs)
+
+    def test_results_keep_the_order_of_the_plan(self):
+        factory = StubSubagentFactory(delay_seconds = 0.01)
+        context = make_graph_context((R, []), (R, []), (C, [0, 1]))
+        OperationSubagentsLayer(factory, make_pool(3)).execute(context)
+        assert [current.task_id for current in context.results] == ["t0", "t1", "t2"]
+
+    def test_everything_after_a_failed_task_is_skipped_but_independent_work_runs(self):
+        factory = StubSubagentFactory(fail_types = [C])
+        context = make_graph_context((C, []), (T, [0]), (T, [1]), (R, []))
+        OperationSubagentsLayer(factory, make_pool(3)).execute(context)
+        assert [current.status for current in context.results] == ["error", "error", "error", "success"]
+        assert context.results[2].content == "Not run: this step builds on step 2 (TEST), which failed."
+
+    def test_subagents_run_in_threads_stay_under_the_layer_in_the_trace(self):
+        tracer = TracingService()
+        with tracer.step("Subagents", "layer"):
+            OperationSubagentsLayer(StubSubagentFactory(), make_pool(3), tracer).execute(make_graph_context((R, []), (R, [])))
+        layer = tracer.events()[0]
+        started = [current for current in tracer.events() if current.type is TraceEventType.SUBAGENT_STARTED]
+        assert len(started) == 2 and all(current.parent_id == layer.span_id for current in started)
+
+    def test_the_schedule_reports_how_much_work_ran_in_parallel(self):
+        tracer = TracingService()
+        factory = StubSubagentFactory(delay_seconds = 0.2)
+        OperationSubagentsLayer(factory, make_pool(3), tracer).execute(make_graph_context((R, []), (R, [])))
+        (schedule,) = [current.payload for current in tracer.events() if current.label == "Schedule"]
+        assert schedule["speedup"] > 1.5 and set(schedule["durations"]) == {"1", "2"}
+
