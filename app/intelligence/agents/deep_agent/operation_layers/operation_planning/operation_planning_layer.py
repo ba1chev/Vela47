@@ -29,6 +29,13 @@ class OperationPlanningLayer(OperationLayerBase):
         self._model: ModelFoundation = model
         self._schema: dict = OperationPlan.model_json_schema()
         self._schema["properties"]["steps"]["maxItems"] = self.MAX_STEPS
+        step = self._schema["$defs"]["OperationStep"]
+        step["properties"]["depends_on"] = {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 0},
+            "description": step["properties"]["depends_on"]["description"]
+        }
+        step["required"] = [*step["required"], "depends_on"]
         self._parser: OutputParserStructured[OperationPlan] = OutputParserStructured(
             schema = OperationPlan
         )
