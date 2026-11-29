@@ -8,20 +8,7 @@ Locally it runs on Docker in one of two ways: with its models served by Ollama o
 
 ## Demo
 
-The demo video is not recorded yet.
-
-<!--
-When it is, replace the line above with one of these:
-
-1. Uploaded through the GitHub editor (drag the file into README.md while editing it on github.com).
-   GitHub replaces it with a link like the one below and plays it inline. Free plans accept videos up to 10 MB.
-
-https://github.com/user-attachments/assets/<id>
-
-2. Committed to the repository. GitHub shows it as a link, not a player.
-
-[Watch the demo](docs/videos/vela47_demo.mp4)
--->
+[Watch the demo](docs/videos/vela47_demo.mp4) (1:30, the waits sped up). It signs in, then asks the RAG agent two questions about a hotel handbook uploaded as a Word file: one answered from three sections with citations, and one whose passage holds an injected instruction, which the security layer flags and the answer ignores. Then the deep agent researches the ISBN-10 and ISBN-13 check digits in parallel, writes validators for both and runs their tests in the sandbox. The trace beside the chat shows every step.
 
 ## Architecture
 
