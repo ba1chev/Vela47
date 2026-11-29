@@ -1,32 +1,49 @@
-// The synthwave backdrop: a night sky with stars and drifting cloud bands, a striped
-// sunset sun, wireframe mountains on both sides, an art deco skyline with lit windows,
-// neon signs and blinking aviation lights, a road over a neon grid rolling towards the
-// viewer, and palms, small on the horizon and large in the foreground.
+// The backdrop: a cartoon Miami dusk. A night sky with stars and drifting cloud bands
+// over a striped sun setting into the sea, its reflection glinting on the water, a
+// yacht, two jet skis and a sailboat crossing it, a beach with foam and striped
+// umbrellas, two rows of pastel art deco hotels with lit
+// windows, neon signs and blinking aviation lights, and a road with sidewalks through a
+// lawn down to the beach, lined with street lamps and palms that pass by as if the
+// viewer were driving towards the sea. Large palms frame the foreground.
 //
-// Everything that never moves is painted once per size into three offscreen layers,
-// the sky, the land and the foreground; each frame copies them and draws only the
-// stars, the clouds, the lights, the grid and the road between them. Frames are capped
-// at 30 a second and drawn at one pixel per CSS pixel, and nothing is drawn while the
-// tab is hidden. With reduced motion the scene is drawn once and stays still.
+// The look is flat colour with soft gradients, two tones per surface and dark outlines,
+// all drawn with the canvas API: no image is loaded. Everything that never moves is
+// painted once per size into three offscreen layers, the sky, the land and the
+// foreground, and the palms and the lamp glow into sprites; each frame copies them and
+// draws only the stars, the clouds, the glints and the boats on the water, the
+// beacons, the lane marks and the roadside between them. The sea is part of the sky
+// layer and the hotels of the land layer, so the boats pass behind the hotels. Frames are capped at 30 a second and drawn at one pixel per CSS pixel,
+// and nothing is drawn while the tab is hidden. With reduced motion the scene is drawn
+// once and stays still.
 
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const SCENE = {
-  horizon: 0.64,
+  horizon: 0.55,
   frameMs: 1000 / 30,
-  gridSpeed: 0.16,
-  gridRows: 18,
-  gridColumns: 30,
+  speed: 0.55,
+  laneMarks: 40,
+  markSpacing: 0.5,
+  roadside: 24,
+  roadsideSpacing: 0.6,
   stars: 170,
   clouds: 6,
   sky: ["#04010d", "#140533", "#3a0a5c", "#7a1468", "#c92f6f"],
-  ground: ["#14042c", "#060112"],
+  sea: ["#c4528a", "#7a3488", "#3c2c80", "#2a3a86"],
+  sand: ["#ffcf9e", "#f2a98a", "#d98a84"],
+  lawn: ["#3a3a76", "#2c4268", "#173f48", "#0b2228"],
+  asphalt: ["#5a4378", "#2c2244", "#16101f"],
+  sidewalk: ["#e0a6bf", "#a8608a", "#5c2f55"],
+  outline: "rgba(22, 6, 38, .9)",
   sun: ["#fff27a", "#ffb43d", "#ff6a4d", "#ff3f8e", "#c41d78"],
   pink: "255, 63, 164",
   cyan: "34, 228, 240",
   silhouette: "#08010f",
-  building: ["#1d0a3a", "#0b0219"],
-  windows: ["255, 210, 63", "255, 63, 164", "34, 228, 240", "255, 233, 251"],
+  facades: [
+    ["#9a5aae", "#5c2c78"], ["#6a5cbc", "#3a3080"], ["#c0628f", "#74305e"],
+    ["#5a86b4", "#2f507c"], ["#b07ab8", "#6a4280"], ["#d8728a", "#8a3a58"],
+  ],
+  windows: ["#ffe08a", "#ffd0f0", "#a8f4ff"],
 };
 
 const sceneEl = document.getElementById("scene");
@@ -44,15 +61,21 @@ const foregroundLayer = makeLayer();
 let sceneWidth = 0;
 let sceneHeight = 0;
 let horizonY = 0;
+let shoreY = 0;
+let sandY = 0;
+let roadEndY = 0;
+let glints = [];
 let sunCircle = { x: 0, y: 0, radius: 0 };
 let stars = [];
 let clouds = [];
 let beacons = [];
-let columnGradient = null;
+let palmSprites = [];
+let lampGlow = null;
+let vesselSprites = {};
 let shootingStar = null;
 let nextShootingStar = 0;
 let lastFrame = 0;
-let gridOffset = 0;
+let travel = 0;
 
 // A seeded generator keeps the skyline, the mountains and the stars where they were
 // after a resize.
@@ -227,121 +250,347 @@ function drawShootingStar(time) {
 
 // ---------- the land ----------
 
-// A ridge of mountains between two x positions, tallest at the outer edge, drawn as a
-// dark mass with a neon ridge line and wireframe contours inside it.
-function paintMountains(context, random, fromX, toX, outerHeight, color, fill) {
-  const outerLeft = fromX < toX ? fromX === 0 : toX === sceneWidth;
-  const step = sceneWidth / 70;
-  const ridge = [];
-  for (let x = Math.min(fromX, toX); x <= Math.max(fromX, toX) + 0.1; x += step) {
-    const along = (x - Math.min(fromX, toX)) / Math.abs(toX - fromX);
-    const outer = outerLeft ? 1 - along : along;
-    const height = outerHeight * Math.pow(outer, 0.9) * (0.55 + 0.45 * random()) + outerHeight * 0.08 * Math.sin(x / 37);
-    ridge.push([x, horizonY - Math.max(0, height)]);
+// A smooth line through points, each bend drawn as a curve to the midpoint of the next
+// segment, so hills come out round rather than jagged.
+function smoothPath(context, points) {
+  context.moveTo(points[0][0], points[0][1]);
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const [x, y] = points[index];
+    const [nextX, nextY] = points[index + 1];
+    context.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
   }
-  ridge[0][1] = ridge[ridge.length - 1][1] = horizonY;
-  if (outerLeft) ridge[0][1] = horizonY - outerHeight * 0.85;
-  else ridge[ridge.length - 1][1] = horizonY - outerHeight * 0.85;
-
-  context.save();
-  context.beginPath();
-  context.moveTo(ridge[0][0], horizonY);
-  ridge.forEach(([x, y]) => context.lineTo(x, y));
-  context.lineTo(ridge[ridge.length - 1][0], horizonY);
-  context.closePath();
-  context.fillStyle = verticalGradient(context, horizonY - outerHeight, horizonY, fill);
-  context.fill();
-  context.clip();
-
-  context.lineWidth = 1;
-  context.strokeStyle = `rgba(${color}, .22)`;
-  for (let level = 1; level < 5; level += 1) {
-    context.beginPath();
-    ridge.forEach(([x, y], index) => {
-      const contourY = y + (horizonY - y) * (level / 5);
-      if (index) context.lineTo(x, contourY);
-      else context.moveTo(x, contourY);
-    });
-    context.stroke();
-  }
-  context.beginPath();
-  ridge.forEach(([x, y], index) => {
-    if (index % 2) return;
-    context.moveTo(x, y);
-    context.lineTo(x + (x - sceneWidth / 2) * 0.08, horizonY);
-  });
-  context.stroke();
-  context.restore();
-
-  glowLine(context, ridge.slice(1, -1), color, 1.2);
+  const [lastX, lastY] = points[points.length - 1];
+  context.lineTo(lastX, lastY);
 }
 
-// One art deco building: a body, sometimes stepped or crowned, a grid of windows of
-// which a few are lit, sometimes a neon sign down its side and an antenna whose light
-// blinks.
+// One pastel art deco building, cel-shaded: a face lit from the top, a shadowed strip
+// on the side away from the sun, a warm rim on the side facing it, a dark outline, a
+// crown (stepped, domed, a spire or a plain parapet), rows of windows of which some are
+// lit, and sometimes a neon sign and an antenna whose light blinks.
 function paintBuilding(context, random, x, width, height) {
-  const top = horizonY - height;
-  context.fillStyle = verticalGradient(context, top, horizonY, SCENE.building);
-  context.fillRect(x, top, width, height);
+  const top = sandY - height;
+  const [lit, shade] = SCENE.facades[Math.floor(random() * SCENE.facades.length)];
+  const facesSun = x + width / 2 < sunCircle.x ? 1 : -1;
+  const body = (bodyX, bodyTop, bodyWidth) => {
+    context.fillStyle = verticalGradient(context, bodyTop, sandY, [lit, shade]);
+    context.fillRect(bodyX, bodyTop, bodyWidth, sandY - bodyTop);
+    const side = Math.max(3, bodyWidth * 0.2);
+    context.fillStyle = "rgba(24, 6, 44, .35)";
+    context.fillRect(facesSun > 0 ? bodyX : bodyX + bodyWidth - side, bodyTop, side, sandY - bodyTop);
+    context.fillStyle = "rgba(255, 186, 160, .55)";
+    context.fillRect(facesSun > 0 ? bodyX + bodyWidth - 2 : bodyX, bodyTop, 2, sandY - bodyTop);
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 1.5;
+    context.strokeRect(bodyX + 0.5, bodyTop + 0.5, bodyWidth - 1, sandY - bodyTop);
+  };
 
   const crown = random();
-  if (crown < 0.3 && width > 26) {
-    context.fillRect(x + width * 0.15, top - height * 0.08, width * 0.7, height * 0.08 + 1);
-    context.fillRect(x + width * 0.3, top - height * 0.14, width * 0.4, height * 0.06 + 1);
-  } else if (crown < 0.45 && width > 22) {
+  let roof = top;
+  if (crown < 0.3 && width > 28) {
+    body(x + width * 0.3, top - height * 0.16, width * 0.4);
+    body(x + width * 0.15, top - height * 0.08, width * 0.7);
+    roof = top - height * 0.16;
+  } else if (crown < 0.45 && width > 24) {
+    context.fillStyle = lit;
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 1.5;
     context.beginPath();
-    context.arc(x + width / 2, top + 1, width / 2, Math.PI, 0);
+    context.arc(x + width / 2, top + 1, width * 0.32, Math.PI, 0);
     context.fill();
-  }
-
-  const antenna = width > 20 && random() < 0.45;
-  if (antenna) {
-    const antennaX = x + width / 2;
-    const antennaTop = top - height * (crown < 0.3 ? 0.14 : 0) - 14 - random() * 18;
-    context.strokeStyle = SCENE.building[0];
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(antennaX, top);
-    context.lineTo(antennaX, antennaTop);
     context.stroke();
-    beacons.push({ x: antennaX, y: antennaTop, phase: random() * 2000 });
+    roof = top - width * 0.32;
+  } else if (crown < 0.55 && width > 20) {
+    context.fillStyle = shade;
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(x + width * 0.3, top + 1);
+    context.lineTo(x + width / 2, top - height * 0.22);
+    context.lineTo(x + width * 0.7, top + 1);
+    context.fill();
+    context.stroke();
+    roof = top - height * 0.22;
   }
+  body(x, top, width);
+  context.fillStyle = "rgba(255, 220, 235, .35)";
+  context.fillRect(x + 1, top + 1, width - 2, 2);
 
-  for (let row = top + 6; row < horizonY - 5; row += 7) {
-    for (let column = x + 4; column < x + width - 4; column += 6) {
-      const lit = random();
-      if (lit > 0.16) continue;
-      const color = SCENE.windows[Math.floor(random() * SCENE.windows.length)];
-      context.fillStyle = `rgba(${color}, ${0.35 + random() * 0.5})`;
-      context.fillRect(column, row, 2, 3);
+  for (let row = top + 8; row < sandY - 8; row += 10) {
+    for (let column = x + 5; column < x + width - 7; column += 8) {
+      const isLit = random() < 0.3;
+      context.fillStyle = isLit
+        ? SCENE.windows[random() < 0.8 ? 0 : Math.floor(random() * SCENE.windows.length)]
+        : "rgba(30, 12, 58, .8)";
+      context.fillRect(column, row, 4, 5);
     }
   }
 
-  context.fillStyle = "rgba(255, 210, 255, .07)";
-  context.fillRect(x, top, 1, height);
-
-  if (width > 30 && random() < 0.35) {
+  if (width > 30 && random() < 0.4) {
     const color = random() < 0.5 ? SCENE.pink : SCENE.cyan;
-    const signX = x + width - 5;
-    glowLine(context, [[signX, top + height * 0.15], [signX, top + height * 0.55]], color, 1.5);
+    const signX = facesSun > 0 ? x + width - 7 : x + 7;
+    glowLine(context, [[signX, top + height * 0.15], [signX, top + height * 0.6]], color, 2);
+  }
+
+  if (width > 20 && random() < 0.45) {
+    const antennaTop = roof - 12 - random() * 16;
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x + width / 2, roof);
+    context.lineTo(x + width / 2, antennaTop);
+    context.stroke();
+    beacons.push({ x: x + width / 2, y: antennaTop, phase: random() * 2000 });
   }
 }
 
+// Two clusters of hotels along the beachfront, one on each side, tallest in their
+// middle. The sea stays open between them, where the sun sets, and towards both edges
+// of the screen, which is what shows beside the app, so the boats can be seen there.
 function paintSkyline(context) {
   const random = seeded(47);
   beacons = [];
-  const from = sceneWidth * 0.16;
-  const to = sceneWidth * 0.84;
-  let x = from;
-  while (x < to) {
-    const width = 16 + random() * 38;
-    const along = (x - from) / (to - from);
-    const edge = Math.min(along, 1 - along);
-    const tall = edge < 0.18 ? 1 : 0.55;
-    const height = sceneHeight * (0.03 + random() * 0.09 * tall) + (random() < 0.12 ? sceneHeight * 0.06 : 0);
-    paintBuilding(context, random, x, width, height);
-    x += width + (random() < 0.2 ? 4 : 0);
+  for (const [from, to] of [[0.12, 0.38], [0.62, 0.88]]) {
+    let x = sceneWidth * from;
+    while (x < sceneWidth * to) {
+      const width = 22 + random() * 40;
+      const along = (x - sceneWidth * from) / (sceneWidth * (to - from));
+      const middle = 1 - Math.abs(along - 0.5) * 2;
+      const height = sceneHeight * (0.03 + 0.05 * middle + random() * 0.06 * (0.4 + middle))
+        + (random() < 0.12 ? sceneHeight * 0.04 : 0);
+      paintBuilding(context, random, x, Math.min(width, sceneWidth * to - x), height);
+      x += width + (random() < 0.25 ? 3 + random() * 6 : 0);
+    }
   }
+}
+
+// The sea from the horizon to the shore: the sky's colours mirrored and darkening
+// towards the beach, faint wave lines, a soft glow under the sun and a line of foam.
+function paintSea(context) {
+  context.fillStyle = verticalGradient(context, horizonY, shoreY, SCENE.sea);
+  context.fillRect(0, horizonY, sceneWidth, shoreY - horizonY + 1);
+
+  const glow = context.createRadialGradient(sunCircle.x, horizonY, 0, sunCircle.x, horizonY, sunCircle.radius * 2.2);
+  glow.addColorStop(0, "rgba(255, 170, 110, .55)");
+  glow.addColorStop(1, "rgba(255, 120, 150, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, horizonY, sceneWidth, shoreY - horizonY);
+
+  const random = seeded(919);
+  context.lineCap = "round";
+  for (let wave = 0; wave < 70; wave += 1) {
+    const along = Math.pow(random(), 1.5);
+    const y = horizonY + 2 + (shoreY - horizonY - 4) * along;
+    const length = 8 + along * 40 + random() * 30;
+    const x = random() * sceneWidth;
+    context.strokeStyle = `rgba(255, 210, 235, ${0.12 + along * 0.2})`;
+    context.lineWidth = 1 + along;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + length, y);
+    context.stroke();
+  }
+
+  context.strokeStyle = "rgba(255, 220, 240, .5)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(0, horizonY + 0.5);
+  context.lineTo(sceneWidth, horizonY + 0.5);
+  context.stroke();
+
+  const foam = [];
+  for (let x = -20; x <= sceneWidth + 20; x += 18) foam.push([x, shoreY - 1.5 + Math.sin(x / 23) * 1.5]);
+  context.beginPath();
+  smoothPath(context, foam);
+  context.strokeStyle = "rgba(255, 255, 255, .8)";
+  context.lineWidth = 2.5;
+  context.stroke();
+}
+
+// The sun's reflection: short bright dashes in a column under it, wider towards the
+// shore, that flicker as the water moves.
+function placeGlints() {
+  const random = seeded(4242);
+  glints = [];
+  const rows = 26;
+  for (let row = 0; row < rows; row += 1) {
+    const along = (row + 0.5) / rows;
+    const y = horizonY + 2 + (shoreY - horizonY - 5) * along;
+    const half = sunCircle.radius * (0.35 + 0.65 * along);
+    for (let dash = 0; dash < 2 + Math.floor(random() * 3); dash += 1) {
+      glints.push({
+        x: sunCircle.x + (random() * 2 - 1) * half,
+        y,
+        length: 6 + random() * (10 + along * 26),
+        height: 1 + along * 1.5,
+        phase: random() * Math.PI * 2,
+        speed: 1.5 + random() * 3,
+        color: random() < 0.6 ? "255, 226, 140" : "255, 150, 110",
+      });
+    }
+  }
+}
+
+function drawGlints(time) {
+  for (const glint of glints) {
+    const shimmer = REDUCED_MOTION ? 0.7 : 0.25 + 0.75 * Math.abs(Math.sin(time / 1000 * glint.speed + glint.phase));
+    sceneContext.fillStyle = `rgba(${glint.color}, ${shimmer})`;
+    sceneContext.fillRect(glint.x - glint.length / 2, glint.y, glint.length, glint.height);
+  }
+}
+
+// The beach between the sea and the hotels: warm sand with a few grains and, in the
+// open middle, small striped umbrellas.
+function paintBeach(context) {
+  context.fillStyle = verticalGradient(context, shoreY, sandY, SCENE.sand);
+  context.fillRect(0, shoreY, sceneWidth, sandY - shoreY + 1);
+
+  const random = seeded(515);
+  context.fillStyle = "rgba(150, 70, 80, .18)";
+  for (let grain = 0; grain < 400; grain += 1) {
+    context.fillRect(random() * sceneWidth, shoreY + random() * (sandY - shoreY), 1, 1);
+  }
+
+  const stripes = [["#ff5fa8", "#fff1f6"], ["#22c8e0", "#fff1f6"], ["#ffb43d", "#fff1f6"]];
+  for (let umbrella = 0; umbrella < 7; umbrella += 1) {
+    const x = sceneWidth * (0.39 + random() * 0.22);
+    if (Math.abs(x - sceneWidth / 2) < sceneWidth * 0.035) continue;
+    const baseY = shoreY + (sandY - shoreY) * (0.45 + random() * 0.45);
+    const size = 5 + (baseY - shoreY) * 0.35;
+    const [first, second] = stripes[umbrella % stripes.length];
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x, baseY);
+    context.lineTo(x, baseY - size * 1.3);
+    context.stroke();
+    for (let slice = 0; slice < 4; slice += 1) {
+      context.fillStyle = slice % 2 ? second : first;
+      context.beginPath();
+      context.moveTo(x, baseY - size * 1.3);
+      context.arc(x, baseY - size * 1.1, size, Math.PI + (Math.PI * slice) / 4, Math.PI + (Math.PI * (slice + 1)) / 4);
+      context.closePath();
+      context.fill();
+    }
+  }
+}
+
+// Where the road and its sidewalks are at a height on the ground: the half widths grow
+// with nearness, from a point where the road meets the beach to the bottom of the
+// screen, so the road narrows to nothing in the distance.
+function roadAt(y) {
+  const nearness = Math.max(0, (y - roadEndY) / (sceneHeight - roadEndY));
+  const road = 1.5 + sceneWidth * 0.17 * nearness;
+  return { nearness, road, sidewalk: road + sceneWidth * 0.05 * nearness };
+}
+
+function strip(context, fromHalf, toHalf, side) {
+  const centerX = sceneWidth / 2;
+  const bottom = roadAt(sceneHeight);
+  context.beginPath();
+  context.moveTo(centerX + side * fromHalf(roadAt(sandY)), sandY);
+  context.lineTo(centerX + side * toHalf(roadAt(sandY)), sandY);
+  context.lineTo(centerX + side * toHalf(bottom), sceneHeight);
+  context.lineTo(centerX + side * fromHalf(bottom), sceneHeight);
+  context.closePath();
+  context.fill();
+}
+
+function paintGround(context) {
+  const centerX = sceneWidth / 2;
+  const depth = sceneHeight - horizonY;
+  const lawn = sceneHeight - sandY;
+  context.fillStyle = verticalGradient(context, sandY, sceneHeight, SCENE.lawn);
+  context.fillRect(0, sandY, sceneWidth, lawn);
+
+  const random = seeded(77);
+  context.lineCap = "round";
+  for (let tuft = 0; tuft < 1100; tuft += 1) {
+    const y = sandY + 3 + lawn * Math.pow(random(), 1.4);
+    const { nearness, sidewalk } = roadAt(y);
+    const x = random() * sceneWidth;
+    if (Math.abs(x - centerX) < sidewalk + 4) continue;
+    const size = 1.5 + nearness * 9;
+    context.strokeStyle = random() < 0.5 ? "rgba(110, 200, 170, .22)" : "rgba(10, 30, 36, .35)";
+    context.lineWidth = Math.max(1, nearness * 2.2);
+    context.beginPath();
+    context.moveTo(x - size * 0.5, y - size);
+    context.lineTo(x, y);
+    context.lineTo(x + size * 0.45, y - size * 1.1);
+    context.stroke();
+  }
+
+  context.fillStyle = verticalGradient(context, horizonY, sceneHeight, SCENE.sidewalk);
+  for (const side of [-1, 1]) strip(context, (at) => at.road, (at) => at.sidewalk, side);
+  context.fillStyle = verticalGradient(context, horizonY, sceneHeight, SCENE.asphalt);
+  strip(context, () => 0, (at) => at.road, 1);
+  strip(context, () => 0, (at) => at.road, -1);
+
+  context.fillStyle = "rgba(255, 255, 255, .05)";
+  for (let speck = 0; speck < 700; speck += 1) {
+    const y = sandY + lawn * Math.pow(random(), 1.3);
+    const { road, nearness } = roadAt(y);
+    const x = centerX + (random() * 2 - 1) * road;
+    context.fillRect(x, y, 1 + nearness * 2, 1 + nearness * 2);
+  }
+
+  context.save();
+  context.translate(centerX, sandY);
+  context.scale(1.4, 1);
+  const sheen = context.createRadialGradient(0, 0, 0, 0, 0, depth * 0.9);
+  sheen.addColorStop(0, "rgba(255, 150, 110, .45)");
+  sheen.addColorStop(0.5, "rgba(255, 90, 150, .12)");
+  sheen.addColorStop(1, "rgba(255, 90, 150, 0)");
+  context.fillStyle = sheen;
+  context.fillRect(-sceneWidth, 0, sceneWidth * 2, depth);
+  context.restore();
+
+  for (const side of [-1, 1]) {
+    for (const [half, color, width] of [
+      [(at) => at.road, SCENE.outline, 3],
+      [(at) => at.road * 0.93, "rgba(255, 246, 250, .85)", 2],
+    ]) {
+      const bottom = roadAt(sceneHeight);
+      context.strokeStyle = color;
+      context.lineWidth = width;
+      context.beginPath();
+      context.moveTo(centerX + side * half(roadAt(sandY)), sandY);
+      context.lineTo(centerX + side * half(bottom), sceneHeight);
+      context.stroke();
+    }
+  }
+
+  const haze = context.createLinearGradient(0, horizonY - 24, 0, horizonY + 6);
+  haze.addColorStop(0, "rgba(255, 130, 150, 0)");
+  haze.addColorStop(1, "rgba(255, 150, 160, .3)");
+  context.fillStyle = haze;
+  context.fillRect(0, horizonY - 24, sceneWidth, 30);
+}
+
+// Round bushes along the foot of the hotels, each a dark mass with a lighter top.
+function paintBushes(context) {
+  const random = seeded(311);
+  const centerX = sceneWidth / 2;
+  for (let bush = 0; bush < 90; bush += 1) {
+    const x = random() * sceneWidth;
+    if (Math.abs(x - centerX) < roadAt(sandY).sidewalk + 10) continue;
+    const y = sandY + 3 + random() * 6;
+    const radius = 4 + random() * 7;
+    context.fillStyle = "#1c3a4a";
+    context.beginPath();
+    context.arc(x, y, radius, Math.PI, 0);
+    context.fill();
+    context.fillStyle = "rgba(90, 170, 160, .35)";
+    context.beginPath();
+    context.arc(x - radius * 0.25, y - radius * 0.35, radius * 0.45, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function paintLand(context) {
+  paintBeach(context);
+  paintGround(context);
+  paintSkyline(context);
+  paintBushes(context);
 }
 
 // A palm: a tapering trunk along a curve, ringed, and a crown of drooping fronds with
@@ -440,118 +689,281 @@ function paintPalm(context, baseX, baseY, height, lean, rim) {
   palmShape(context, baseX, baseY, height, lean, SCENE.silhouette);
 }
 
-function paintGround(context) {
-  context.fillStyle = verticalGradient(context, horizonY, sceneHeight, SCENE.ground);
-  context.fillRect(0, horizonY, sceneWidth, sceneHeight - horizonY);
-
-  context.save();
-  context.translate(sunCircle.x, horizonY);
-  context.scale(1.6, 1);
-  const reflection = context.createRadialGradient(0, 0, 0, 0, 0, sceneHeight - horizonY);
-  reflection.addColorStop(0, "rgba(255, 106, 77, .4)");
-  reflection.addColorStop(0.45, "rgba(255, 63, 142, .1)");
-  reflection.addColorStop(1, "rgba(255, 63, 142, 0)");
-  context.fillStyle = reflection;
-  context.fillRect(-sceneWidth, 0, sceneWidth * 2, sceneHeight - horizonY);
-  context.restore();
-
-  const glow = context.createLinearGradient(0, horizonY - 24, 0, horizonY + 30);
-  glow.addColorStop(0, `rgba(${SCENE.cyan}, 0)`);
-  glow.addColorStop(0.45, `rgba(${SCENE.cyan}, .4)`);
-  glow.addColorStop(1, `rgba(${SCENE.cyan}, 0)`);
-  context.fillStyle = glow;
-  context.fillRect(0, horizonY - 24, sceneWidth, 54);
-}
-
-function paintLand(context) {
-  const random = seeded(2026);
-  const tall = sceneHeight * 0.26;
-  paintMountains(context, random, 0, sceneWidth * 0.36, tall, SCENE.cyan, ["#2a0d4f", "#0e0322"]);
-  paintMountains(context, random, sceneWidth * 0.64, sceneWidth, tall * 0.95, SCENE.cyan, ["#2a0d4f", "#0e0322"]);
-  paintMountains(context, random, 0, sceneWidth * 0.24, tall * 0.6, SCENE.pink, ["#3a0d55", "#12032a"]);
-  paintMountains(context, random, sceneWidth * 0.76, sceneWidth, tall * 0.55, SCENE.pink, ["#3a0d55", "#12032a"]);
-  paintSkyline(context);
-  paintGround(context);
-  const palm = Math.min(sceneHeight * 0.16, 130);
-  paintPalm(context, sceneWidth * 0.2, horizonY + 2, palm, 0.4, false);
-  paintPalm(context, sceneWidth * 0.235, horizonY + 2, palm * 0.75, -0.3, false);
-  paintPalm(context, sceneWidth * 0.79, horizonY + 2, palm * 0.9, -0.35, false);
-}
-
 function paintForeground(context) {
   const palm = Math.min(sceneHeight * 0.78, 700);
   paintPalm(context, sceneWidth * 0.035, sceneHeight + 10, palm, 0.55, true);
-  paintPalm(context, sceneWidth * 0.075, sceneHeight + 20, palm * 0.72, 0.15, true);
   paintPalm(context, sceneWidth * 0.97, sceneHeight + 10, palm * 0.92, -0.5, true);
 }
 
-// ---------- the grid and the road ----------
+// The roadside palms, one leaning each way, and the lamps' warm halo, as sprites that
+// each frame scales by distance instead of drawing them again.
+function paintSprites() {
+  vesselSprites = {
+    yacht: bothWays(200, 92, paintYacht),
+    jet: bothWays(72, 44, paintJetSki),
+    sail: bothWays(64, 76, paintSailboat),
+  };
 
-// Rows move from the horizon towards the viewer: a row at depth z sits at
-// horizon + depth / z, so rows bunch up far away and spread out close by.
-function drawGrid() {
-  const depth = sceneHeight - horizonY;
-  const centerX = sceneWidth / 2;
+  palmSprites = [0.3, -0.3].map((lean) => {
+    const sprite = document.createElement("canvas");
+    sprite.width = 520;
+    sprite.height = 560;
+    paintPalm(sprite.getContext("2d"), 260, 560, 420, lean, true);
+    return sprite;
+  });
 
-  sceneContext.lineWidth = 1;
-  for (let row = 0; row < SCENE.gridRows; row += 1) {
-    const z = SCENE.gridRows - row - gridOffset;
-    if (z <= 0) continue;
-    const y = horizonY + depth / z;
-    if (y > sceneHeight) continue;
-    const nearness = (y - horizonY) / depth;
-    sceneContext.strokeStyle = `rgba(${SCENE.pink}, ${0.1 + nearness * 0.75})`;
-    sceneContext.beginPath();
-    sceneContext.moveTo(0, y);
-    sceneContext.lineTo(sceneWidth, y);
-    sceneContext.stroke();
-  }
-
-  const spread = sceneWidth * 3;
-  sceneContext.strokeStyle = columnGradient;
-  sceneContext.beginPath();
-  for (let column = 0; column <= SCENE.gridColumns; column += 1) {
-    const bottomX = centerX - spread / 2 + (spread / SCENE.gridColumns) * column;
-    sceneContext.moveTo(centerX + (bottomX - centerX) * 0.02, horizonY);
-    sceneContext.lineTo(bottomX, sceneHeight);
-  }
-  sceneContext.stroke();
+  lampGlow = document.createElement("canvas");
+  lampGlow.width = lampGlow.height = 128;
+  const context = lampGlow.getContext("2d");
+  const glow = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, "rgba(255, 236, 170, .95)");
+  glow.addColorStop(0.25, "rgba(255, 190, 120, .45)");
+  glow.addColorStop(1, "rgba(255, 140, 120, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 128, 128);
 }
 
-function drawRoad() {
-  const depth = sceneHeight - horizonY;
-  const centerX = sceneWidth / 2;
-  const halfBottom = sceneWidth * 0.16;
+// ---------- the boats ----------
 
-  sceneContext.fillStyle = "rgba(6, 1, 16, .55)";
-  sceneContext.beginPath();
-  sceneContext.moveTo(centerX - 2, horizonY);
-  sceneContext.lineTo(centerX + 2, horizonY);
-  sceneContext.lineTo(centerX + halfBottom, sceneHeight);
-  sceneContext.lineTo(centerX - halfBottom, sceneHeight);
-  sceneContext.fill();
+// Each boat is painted once facing right and once mirrored, so a frame only scales
+// and places a sprite.
+function bothWays(width, height, paint) {
+  const right = document.createElement("canvas");
+  right.width = width;
+  right.height = height;
+  paint(right.getContext("2d"));
+  const left = document.createElement("canvas");
+  left.width = width;
+  left.height = height;
+  const context = left.getContext("2d");
+  context.translate(width, 0);
+  context.scale(-1, 1);
+  context.drawImage(right, 0, 0);
+  return { right, left };
+}
 
-  for (const side of [-1, 1]) {
-    sceneContext.strokeStyle = `rgba(${SCENE.cyan}, .25)`;
-    sceneContext.lineWidth = 5;
+function outlined(context, fill, draw) {
+  context.beginPath();
+  draw();
+  context.fillStyle = fill;
+  context.fill();
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 2;
+  context.lineJoin = "round";
+  context.stroke();
+}
+
+// A white two-deck yacht with a pink stripe, a navy waterline, dark tinted windows
+// with a few lit, a mast and a pink pennant.
+function paintYacht(context) {
+  const hull = () => {
+    context.moveTo(8, 56);
+    context.lineTo(176, 52);
+    context.lineTo(198, 50);
+    context.quadraticCurveTo(186, 70, 166, 80);
+    context.lineTo(26, 80);
+    context.quadraticCurveTo(12, 70, 8, 56);
+    context.closePath();
+  };
+  outlined(context, "#fff4fa", hull);
+  context.save();
+  context.beginPath();
+  hull();
+  context.clip();
+  context.fillStyle = "#ff5fa8";
+  context.fillRect(0, 60, 200, 5);
+  context.fillStyle = "#2b2f6e";
+  context.fillRect(0, 73, 200, 8);
+  context.restore();
+
+  outlined(context, "#f2e6ff", () => {
+    context.moveTo(40, 54);
+    context.lineTo(46, 34);
+    context.lineTo(150, 34);
+    context.lineTo(160, 53);
+    context.closePath();
+  });
+  context.fillStyle = "#26386e";
+  context.fillRect(54, 39, 92, 8);
+  outlined(context, "#fff4fa", () => {
+    context.moveTo(70, 34);
+    context.lineTo(76, 20);
+    context.lineTo(126, 20);
+    context.lineTo(134, 34);
+    context.closePath();
+  });
+  context.fillStyle = "#26386e";
+  context.fillRect(82, 24, 42, 6);
+  context.fillStyle = "#ffe08a";
+  for (const x of [60, 84, 112, 132]) context.fillRect(x, 41, 6, 4);
+  context.fillRect(92, 25, 5, 3);
+
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(100, 20);
+  context.lineTo(100, 4);
+  context.stroke();
+  context.fillStyle = "#ff3fa4";
+  context.beginPath();
+  context.moveTo(100, 4);
+  context.lineTo(114, 8);
+  context.lineTo(100, 12);
+  context.fill();
+}
+
+// A cyan jet ski with a pink stripe and its rider, seated and leaning into the
+// handlebar, sized to the craft: a seated rider stands about a third of its length.
+function paintJetSki(context) {
+  outlined(context, "#22c8e0", () => {
+    context.moveTo(4, 32);
+    context.lineTo(56, 30);
+    context.lineTo(68, 27);
+    context.quadraticCurveTo(64, 38, 54, 40);
+    context.lineTo(10, 40);
+    context.closePath();
+  });
+  context.fillStyle = "#ff5fa8";
+  context.fillRect(12, 33, 44, 3);
+  context.fillStyle = "#2a1240";
+  context.fillRect(18, 26, 22, 5);
+
+  context.lineCap = "round";
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(49, 29);
+  context.lineTo(51, 23);
+  context.stroke();
+  outlined(context, "#ff5fa8", () => {
+    context.moveTo(28, 27);
+    context.lineTo(31, 19);
+    context.lineTo(36, 19);
+    context.lineTo(35, 27);
+    context.closePath();
+  });
+  context.strokeStyle = "#f2c09a";
+  context.lineWidth = 1.8;
+  context.beginPath();
+  context.moveTo(35, 21);
+  context.lineTo(49, 23);
+  context.stroke();
+  context.lineWidth = 1.5;
+  outlined(context, "#f2c09a", () => context.arc(34, 15.5, 3.2, 0, Math.PI * 2));
+}
+
+// A small sailboat: a white hull, a mainsail striped pink and a jib.
+function paintSailboat(context) {
+  outlined(context, "#fff4fa", () => {
+    context.moveTo(4, 60);
+    context.lineTo(60, 60);
+    context.quadraticCurveTo(54, 72, 44, 72);
+    context.lineTo(14, 72);
+    context.closePath();
+  });
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(30, 60);
+  context.lineTo(30, 4);
+  context.stroke();
+  outlined(context, "#fff4fa", () => {
+    context.moveTo(28, 6);
+    context.lineTo(28, 56);
+    context.lineTo(4, 56);
+    context.closePath();
+  });
+  context.fillStyle = "#ff5fa8";
+  context.fillRect(12, 40, 15, 4);
+  context.fillRect(18, 28, 9, 4);
+  outlined(context, "#ffd6ec", () => {
+    context.moveTo(33, 10);
+    context.lineTo(56, 56);
+    context.lineTo(33, 56);
+    context.closePath();
+  });
+}
+
+// Where each boat sails: how far out (0 at the horizon, 1 at the shore), its speed in
+// pixels a second, which way it goes, where it starts and how it rocks. A boat crosses
+// the whole width and wraps around, hidden behind the hotels on both sides.
+const VESSELS = [
+  { kind: "sail", along: 0.1, speed: 7, direction: 1, start: 0.3, size: 0.03, phase: 0.4 },
+  { kind: "yacht", along: 0.42, speed: 16, direction: -1, start: 0.62, size: 0.075, phase: 1.3 },
+  { kind: "jet", along: 0.72, speed: 95, direction: 1, start: 0.1, size: 0.028, phase: 2.1 },
+  { kind: "jet", along: 0.86, speed: 120, direction: -1, start: 0.7, size: 0.03, phase: 3.6 },
+];
+
+function drawWake(x, y, width, height, direction, kind, time) {
+  const stern = x - direction * width * 0.48;
+  const length = kind === "jet" ? width * 2.6 : width * 1.2;
+  const trail = sceneContext.createLinearGradient(stern, 0, stern - direction * length, 0);
+  trail.addColorStop(0, "rgba(255, 255, 255, .85)");
+  trail.addColorStop(1, "rgba(255, 255, 255, 0)");
+  sceneContext.strokeStyle = trail;
+  sceneContext.lineCap = "round";
+  for (const [offset, widthFactor] of [[0, 0.09], [0.12, 0.05], [-0.12, 0.05]]) {
+    sceneContext.lineWidth = Math.max(1, height * widthFactor);
     sceneContext.beginPath();
-    sceneContext.moveTo(centerX + side * 2, horizonY);
-    sceneContext.lineTo(centerX + side * halfBottom, sceneHeight);
-    sceneContext.stroke();
-    sceneContext.strokeStyle = `rgba(${SCENE.cyan}, .9)`;
-    sceneContext.lineWidth = 1.5;
+    sceneContext.moveTo(stern, y - height * 0.05);
+    sceneContext.lineTo(stern - direction * length, y + height * offset);
     sceneContext.stroke();
   }
+  if (kind === "jet") {
+    sceneContext.fillStyle = "rgba(255, 255, 255, .7)";
+    for (let drop = 0; drop < 5; drop += 1) {
+      const lift = Math.abs(Math.sin(time / 120 + drop * 1.7));
+      sceneContext.beginPath();
+      sceneContext.arc(stern - direction * (drop + 1) * width * 0.16, y - height * (0.2 + lift * 0.45), Math.max(0.8, height * 0.06), 0, Math.PI * 2);
+      sceneContext.fill();
+    }
+  }
+  const bow = x + direction * width * 0.48;
+  sceneContext.fillStyle = "rgba(255, 255, 255, .75)";
+  sceneContext.beginPath();
+  sceneContext.ellipse(bow, y, width * 0.08, Math.max(0.8, height * 0.06), 0, 0, Math.PI * 2);
+  sceneContext.fill();
+}
 
-  sceneContext.fillStyle = "rgba(255, 233, 160, .85)";
-  for (let dash = 0; dash < SCENE.gridRows; dash += 1) {
-    const zNear = dash + 1 - gridOffset;
-    const zFar = zNear + 0.45;
+function drawVessels(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  for (const vessel of VESSELS) {
+    const sprites = vesselSprites[vessel.kind];
+    const sprite = vessel.direction > 0 ? sprites.right : sprites.left;
+    const scale = 0.45 + vessel.along * 0.9;
+    const width = sceneWidth * vessel.size * scale;
+    const height = width * sprite.height / sprite.width;
+    const span = sceneWidth + width * 4;
+    const travelled = vessel.start * sceneWidth + vessel.direction * vessel.speed * scale * seconds;
+    const x = ((travelled % span) + span) % span - width * 2;
+    const bob = Math.sin(seconds * (vessel.kind === "jet" ? 6 : 1.6) + vessel.phase) * height * 0.04;
+    const y = horizonY + (shoreY - horizonY) * vessel.along + bob;
+    drawWake(x, y, width, height, vessel.direction, vessel.kind, time);
+    sceneContext.drawImage(sprite, x - width / 2, y - height * 0.86, width, height);
+  }
+}
+
+// ---------- the road ----------
+
+// A thing at depth z stands at roadEnd + depth / z, so the lane marks, lamps and palms
+// shrink and bunch up towards the end of the road and spread out as they come close. Lamps and palms take turns
+// along the road; which one stands at a place follows from how far the road has
+// travelled, not from the slot drawing it, so nothing changes into the other when the
+// slots move up by one.
+function drawLaneMarks() {
+  const depth = sceneHeight - roadEndY;
+  const centerX = sceneWidth / 2;
+  const spacing = SCENE.markSpacing;
+  const phase = travel % spacing;
+  sceneContext.fillStyle = "#ffd65a";
+  for (let mark = 0; mark < SCENE.laneMarks; mark += 1) {
+    const zNear = (mark + 1) * spacing - phase;
     if (zNear <= 0.15) continue;
-    const yNear = Math.min(sceneHeight, horizonY + depth / zNear);
-    const yFar = horizonY + depth / zFar;
-    const halfNear = (yNear - horizonY) / depth * 4;
-    const halfFar = (yFar - horizonY) / depth * 4;
+    const yNear = Math.min(sceneHeight, roadEndY + depth / zNear);
+    const yFar = roadEndY + depth / (zNear + spacing * 0.45);
+    if (yFar < sandY + 2) continue;
+    const halfNear = Math.max(0.4, (yNear - roadEndY) / depth * 5);
+    const halfFar = Math.max(0.4, (yFar - roadEndY) / depth * 5);
     sceneContext.beginPath();
     sceneContext.moveTo(centerX - halfFar, yFar);
     sceneContext.lineTo(centerX + halfFar, yFar);
@@ -559,6 +971,55 @@ function drawRoad() {
     sceneContext.lineTo(centerX - halfNear, yNear);
     sceneContext.fill();
   }
+}
+
+function drawLamp(x, y, scale, side) {
+  const height = sceneHeight * 0.3 * scale;
+  const armX = x - side * height * 0.16;
+  const headY = y - height;
+  sceneContext.strokeStyle = SCENE.outline;
+  sceneContext.lineCap = "round";
+  sceneContext.lineWidth = Math.max(1, 6 * scale);
+  sceneContext.beginPath();
+  sceneContext.moveTo(x, y);
+  sceneContext.lineTo(x, headY);
+  sceneContext.quadraticCurveTo(x, headY - height * 0.05, armX, headY - height * 0.02);
+  sceneContext.stroke();
+  sceneContext.fillStyle = "#ffe9b0";
+  sceneContext.beginPath();
+  sceneContext.ellipse(armX, headY, Math.max(1.2, 9 * scale), Math.max(0.8, 4 * scale), 0, 0, Math.PI * 2);
+  sceneContext.fill();
+  const glow = height * 0.45;
+  sceneContext.drawImage(lampGlow, armX - glow / 2, headY - glow / 2, glow, glow);
+}
+
+function drawRoadside() {
+  const depth = sceneHeight - roadEndY;
+  const centerX = sceneWidth / 2;
+  const spacing = SCENE.roadsideSpacing;
+  const phase = travel % spacing;
+  const passed = Math.floor(travel / spacing);
+  for (let item = SCENE.roadside - 1; item >= 0; item -= 1) {
+    const z = (item + 1) * spacing - phase;
+    const isLamp = (passed + item) % 2 === 1;
+    if (z <= 0.35) continue;
+    const y = roadEndY + depth / z;
+    if (y < sandY + 3) continue;
+    const { nearness, road, sidewalk } = roadAt(y);
+    sceneContext.globalAlpha = Math.min(1, (y - sandY) / (depth * 0.06));
+    for (const side of [-1, 1]) {
+      const x = centerX + side * (road + (sidewalk - road) * 0.55);
+      if (isLamp) {
+        drawLamp(x, y, nearness, side);
+      } else {
+        const sprite = palmSprites[side < 0 ? 0 : 1];
+        const height = sceneHeight * 0.36 * nearness;
+        const width = height * sprite.width / sprite.height;
+        sceneContext.drawImage(sprite, x - width / 2, y - height, width, height);
+      }
+    }
+  }
+  sceneContext.globalAlpha = 1;
 }
 
 function drawBeacons(time) {
@@ -581,14 +1042,14 @@ function paintLayers() {
     layer.canvas.height = sceneHeight;
   }
   horizonY = Math.round(sceneHeight * SCENE.horizon);
+  shoreY = Math.round(horizonY + (sceneHeight - horizonY) * 0.2);
+  sandY = Math.round(shoreY + (sceneHeight - horizonY) * 0.08);
+  roadEndY = sandY - 2;
   paintSky(skyLayer.context);
   paintSun(skyLayer.context);
+  paintSea(skyLayer.context);
   paintLand(landLayer.context);
   paintForeground(foregroundLayer.context);
-
-  columnGradient = sceneContext.createLinearGradient(0, horizonY, 0, sceneHeight);
-  columnGradient.addColorStop(0, `rgba(${SCENE.pink}, .06)`);
-  columnGradient.addColorStop(1, `rgba(${SCENE.pink}, .7)`);
 }
 
 function drawScene(time) {
@@ -596,10 +1057,12 @@ function drawScene(time) {
   drawStars(time);
   drawShootingStar(time);
   drawClouds(time);
+  drawGlints(time);
+  drawVessels(time);
   sceneContext.drawImage(landLayer.canvas, 0, 0);
   drawBeacons(time);
-  drawGrid();
-  drawRoad();
+  drawLaneMarks();
+  drawRoadside();
   sceneContext.drawImage(foregroundLayer.canvas, 0, 0);
 }
 
@@ -609,6 +1072,7 @@ function resizeScene() {
   paintLayers();
   placeStars();
   placeClouds();
+  placeGlints();
   drawScene(performance.now());
 }
 
@@ -617,7 +1081,7 @@ function animateScene(time) {
   if (document.hidden || time - lastFrame < SCENE.frameMs) return;
   const elapsed = lastFrame ? Math.min(time - lastFrame, 100) : 0;
   lastFrame = time;
-  gridOffset = (gridOffset + SCENE.gridSpeed * elapsed / 100) % 1;
+  travel = (travel + SCENE.speed * elapsed / 1000) % 600;
   drawScene(time);
 }
 
@@ -627,6 +1091,7 @@ if (sceneContext) {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(resizeScene, 120);
   });
+  paintSprites();
   resizeScene();
   nextShootingStar = performance.now() + 3000;
   if (!REDUCED_MOTION) requestAnimationFrame(animateScene);
