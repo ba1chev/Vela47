@@ -50,6 +50,10 @@ class MessageBase(MessageImmutableModel, ABC):
             "between multiple participants in the same role."
     )
 
+    @property
+    def text(self) -> str:
+        return self.content if isinstance(self.content, str) else str(self.content)
+
     @abstractmethod
     def __str__(self) -> str:
         raise NotImplementedError("Must be implemented")

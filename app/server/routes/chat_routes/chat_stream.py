@@ -76,11 +76,7 @@ async def stream_chat(state: State, message: str, chat_session: ChatSession, is_
             span["detail"] = ("a new conversation created" if is_new else "2 messages appended") + f", {len(response.response_metadata['trace'])} trace events kept with the answer"
         async for current_frame in drain_trace(queue):
             yield current_frame
-        content = (
-            response.content
-            if isinstance(response.content, str)
-            else str(response.content)
-        )
+        content = response.text
         yield sse_frame("answer", {
             "content": content,
             "agent": agent_name,

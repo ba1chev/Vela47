@@ -20,10 +20,6 @@ class OutputParserList(OutputParserBase):
         return OutputParserType.LIST
 
     def parse(self, message: MessageAI) -> OutputList:
-        content = (
-            message.content
-            if isinstance(message.content, str)
-            else str(message.content)
-        )
+        content = message.text
         items = [item.strip() for item in content.split(self._delimiter) if item.strip()]
         return OutputList(raw = message, items = items)

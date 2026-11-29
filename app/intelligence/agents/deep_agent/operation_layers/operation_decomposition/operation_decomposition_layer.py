@@ -63,7 +63,7 @@ class OperationDecompositionLayer(OperationLayerBase):
         if context.plan is None:
             return
 
-        goal = context.goal.content if isinstance(context.goal.content, str) else str(context.goal.content)
+        goal = context.goal.text
         steps = context.plan.steps
         dependencies, changes = self._dependencies(steps)
         ids = [str(uuid4()) for _ in steps]

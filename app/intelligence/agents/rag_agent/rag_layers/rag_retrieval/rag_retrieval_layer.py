@@ -30,7 +30,7 @@ class RagRetrievalLayer(RagLayerBase):
         return RagLayerType.RETRIEVAL
 
     def execute(self, context: RagContext) -> None:
-        goal = context.goal.content if isinstance(context.goal.content, str) else str(context.goal.content)
+        goal = context.goal.text
         queries = list(dict.fromkeys(
             current_query for current_query in (goal, context.query) if current_query
         ))

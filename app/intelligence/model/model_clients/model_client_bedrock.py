@@ -45,11 +45,8 @@ class ModelClientBedrock(ModelClientBase):
     def client_type(self) -> ModelClientType:
         return ModelClientType.BEDROCK
 
-    def _text_of(self, message: MessageBase) -> str:
-        return message.content if isinstance(message.content, str) else str(message.content)
-
     def _blocks(self, message: MessageBase) -> list[dict]:
-        text = self._text_of(message)
+        text = message.text
         if isinstance(message, MessageTool):
             block = {"toolResult": {
                 "toolUseId": message.tool_call_id,
@@ -95,8 +92,8 @@ class ModelClientBedrock(ModelClientBase):
         return turns
 
     def _conversation(self, messages: list[MessageBase], with_tools: bool) -> tuple[list[dict], list[dict]]:
-        system = [{"text": self._text_of(current)} for current in messages
-            if current.type is MessageType.SYSTEM_MESSAGE and self._text_of(current).strip()]
+        system = [{"text": current.text} for current in messages
+            if current.type is MessageType.SYSTEM_MESSAGE and current.text.strip()]
         turns: list[dict] = []
         for current in messages:
             if current.type is MessageType.SYSTEM_MESSAGE:

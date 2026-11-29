@@ -31,16 +31,13 @@ class OperationSecurityLayer(OperationLayerBase):
     def operation_type(self) -> OperationType:
         return OperationType.SECURITY
 
-    def _text_of(self, content: object) -> str:
-        return content if isinstance(content, str) else str(content)
-
     def execute(self, context: OperationContext) -> None:
         verdicts = [self._security_monitor.inspect(
-            SecurityPromptType.JAILBREAKING, self._text_of(context.goal.content), "the user's request"
+            SecurityPromptType.JAILBREAKING, context.goal.text, "the user's request"
         )]
         verdicts.extend(
             self._security_monitor.inspect(
-                SecurityPromptType.POISONING, self._text_of(current_message.content), "an earlier answer"
+                SecurityPromptType.POISONING, current_message.text, "an earlier answer"
             )
             for current_message in context.history
             if current_message.type is MessageType.AI_MESSAGE

@@ -33,22 +33,19 @@ class RagQueryLayer(RagLayerBase):
     def layer_type(self) -> RagLayerType:
         return RagLayerType.QUERY
 
-    def _text_of(self, content: object) -> str:
-        return content if isinstance(content, str) else str(content)
-
     def _build_transcript(self, context: RagContext) -> str:
         speakers = {MessageType.HUMAN_MESSAGE: "User", MessageType.AI_MESSAGE: "Assistant"}
         lines = ["CONVERSATION:"]
         lines.extend(
-            f"{speakers[current_message.type]}: {self._text_of(current_message.content)[:self.TURN_CHARS]}"
+            f"{speakers[current_message.type]}: {current_message.text[:self.TURN_CHARS]}"
             for current_message in context.history
             if current_message.type in speakers
         )
-        lines.extend(["", f"LATEST MESSAGE: {self._text_of(context.goal.content)}", "", "STANDALONE QUERY:"])
+        lines.extend(["", f"LATEST MESSAGE: {context.goal.text}", "", "STANDALONE QUERY:"])
         return "\n".join(lines)
 
     def execute(self, context: RagContext) -> None:
-        goal = self._text_of(context.goal.content)
+        goal = context.goal.text
         tracer = current_tracing_service()
 
         if not context.history:
@@ -65,7 +62,7 @@ class RagQueryLayer(RagLayerBase):
         ])
         lines = [
             current_line.strip().strip("\"'/").strip()
-            for current_line in self._text_of(response.content).splitlines()
+            for current_line in response.text.splitlines()
             if current_line.strip()
         ]
         rewritten = lines[0] if lines else ""

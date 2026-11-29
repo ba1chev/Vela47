@@ -35,9 +35,9 @@ from app.intelligence.agents import OperationSubagentType
 from app.intelligence.agents import OperationSubagentFactory
 from app.intelligence.agents import OperationSubagentPeering
 from app.intelligence.agents import OperationSubagentBlueprint
-from app.intelligence.middleware import MiddlewareSlidingWindow
 from app.intelligence.agents import OperationSubagentProbeTests
 from app.intelligence.agents import OperationSubagentProbeSources
+from app.intelligence.middleware import MiddlewareContextCompaction
 from app.intelligence.agents import OperationSubagentProbeWorkspace
 from app.intelligence.agents import SUBAGENT_SYSTEM_PROMPT_TEMPLATES
 
@@ -58,6 +58,8 @@ SUBAGENT_PEERS = {
 }
 SUBAGENT_MAX_PEER_MESSAGES = 2
 SUBAGENT_MAX_PARALLEL = 3
+SUBAGENT_TOOL_RESULT_CHARS = 12_000
+SUBAGENT_KEEP_TOOL_RESULTS = 2
 
 
 def subagent_tool_factories(knowledge_memory: VectorDbMemory, web_fetcher: WebFetcher,
@@ -119,7 +121,9 @@ def build_deep_agent(tracing_service: TracingServiceBase, sandbox_pool: SandboxP
                 model_client
             ),
             max_context_window_size = 4 * SUBAGENT_MAX_ITERATIONS,
-            context_window_middleware = MiddlewareSlidingWindow(step = 2),
+            context_window_middleware = MiddlewareContextCompaction(
+                max_tool_chars = SUBAGENT_TOOL_RESULT_CHARS, keep_last = SUBAGENT_KEEP_TOOL_RESULTS, step = 2
+            ),
             max_iterations = SUBAGENT_MAX_ITERATIONS,
             probe_factories = SUBAGENT_PROBE_FACTORIES[current_type]
         )

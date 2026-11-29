@@ -33,7 +33,7 @@ class OperationSubagentProbeSources(OperationSubagentProbeBase):
             if not isinstance(current_message, MessageTool) or current_message.status != "success":
                 continue
             call = calls.get(current_message.tool_call_id)
-            content = current_message.content if isinstance(current_message.content, str) else str(current_message.content)
+            content = current_message.text
             if current_message.name == "fetch_url" and call is not None and call.args.get("url"):
                 pages.append(str(call.args["url"]).strip())
             elif current_message.name == "search_documents":

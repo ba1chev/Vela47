@@ -28,11 +28,7 @@ class OutputParserClassification(OutputParserBase, Generic[T]):
         return OutputParserType.CLASSIFICATION
 
     def parse(self, message: MessageAI) -> OutputClassification[T]:
-        content = (
-            message.content
-            if isinstance(message.content, str)
-            else str(message.content)
-        )
+        content = message.text
         data = json.loads(content)
         selected = self._entry_type(data["selected"])
         return OutputClassification(raw = message, selected = selected)

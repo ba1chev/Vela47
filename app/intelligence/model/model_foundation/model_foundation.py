@@ -37,7 +37,7 @@ class ModelFoundation(ModelBase):
     def _describe(self, message: MessageBase) -> dict[str, Any]:
         described: dict[str, Any] = {
             "role": message.type.value,
-            "content": message.content if isinstance(message.content, str) else str(message.content)
+            "content": message.text
         }
         if message.name:
             described["name"] = message.name
@@ -90,7 +90,7 @@ class ModelFoundation(ModelBase):
                     {"name": current_call.name, "args": current_call.args, "id": current_call.id}
                     for current_call in response.tool_calls
                 ],
-                "response": response.content if isinstance(response.content, str) else str(response.content),
+                "response": response.text,
                 **response.response_metadata.get("provider", {})
             }
         )
@@ -108,7 +108,7 @@ class ModelFoundation(ModelBase):
                 input_tokens = current_piece.usage_metadata.input_tokens
                 output_tokens = current_piece.usage_metadata.output_tokens
             provider = current_piece.response_metadata.get("provider", provider)
-            content = current_piece.content if isinstance(current_piece.content, str) else str(current_piece.content)
+            content = current_piece.text
             if content:
                 if first_token_ms is None:
                     first_token_ms = round((perf_counter() - started) * 1000.0, 1)

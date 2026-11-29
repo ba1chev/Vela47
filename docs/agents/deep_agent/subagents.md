@@ -51,13 +51,21 @@ Any `<tool_call>` text left in a report is removed. If nothing is left, the repo
 
 ## Context window
 
-The subagent keeps every message in its memory, and the model sees a window over it of 24 messages, four per turn. `MiddlewareSlidingWindow` injects a sliding window policy before each call: once the memory reaches 24 messages, the oldest are dropped two at a time, as many as needed to bring the window back under 24. The system prompt is not part of the window and always stays. With up to two tool calls per turn the window never fills, so the task stays in view for the whole loop. Probes read the full memory, not the window.
+The subagent keeps every message in its memory, and the model sees a window over it with two limits: 24 messages, four per turn, and 12,000 characters of tool results. `MiddlewareContextCompaction` injects a `CompactToolResultsPolicy` before each call:
+
+- Once the tool results hold more than 12,000 characters, the older ones are replaced, oldest first, by a one-line note naming the tool and the length that was removed, until the rest fit. The two newest stay whole, and every call keeps its result, so the model still sees what it did and that it can call the tool again.
+- Once the window reaches 24 messages, the oldest are dropped two at a time, except the first: the task never leaves the window.
+
+Tool results are what grows a subagent's prompt, since every turn sends the whole window again: a page or a file read once is otherwise carried through every later turn. On Bedrock, a run that looked up an algorithm, implemented it and tested it used 80,580 input tokens across its subagents before, and 60,577 with compaction (25% fewer), its largest prompt falling from 9,428 to 8,196 tokens. A run whose tool results stayed under the budget was not changed. The system prompt is not part of the window and always stays. Only the window is compacted: the memory keeps every result whole, and probes read the memory.
 
 ## Tool executor
 
 `ToolExecutor` resolves a call by its name, validates the arguments against the tool's Pydantic input model, runs the tool and wraps the result in a tool message for the next turn. An unknown tool, arguments that fail validation and an exception inside the tool all come back as a tool message with `status="error"` and the error text, so the model can read it and change its call.
 
-A successful result is inspected for the threat its tool names: `web_search` and `fetch_url` for injection, since their content comes from outside the run, and `search_documents` for poisoning, since it was stored before the run. Results of the other tools are not inspected. The check runs in monitor mode, like the [security layer](planning.md#security): it reports to the trace and passes the result on unchanged.
+Every result then passes through the executor's result middlewares, in order, inside the span of the call. By default there are two:
+
+- `MiddlewareToolResultInspection` inspects a successful result for the threat its tool names: `web_search` and `fetch_url` for injection, since their content comes from outside the run, and `search_documents` for poisoning, since it was stored before the run. Results of the other tools are not inspected. It runs in monitor mode, like the [security layer](planning.md#security), and never changes the result.
+- `MiddlewareToolResultLimit` caps a result at 16,000 characters, whatever the tool returned, and says in the result that it was cut and from how long. Each tool already bounds its own output; this is the limit that holds for all of them. It runs after the inspection, so the check reads the whole result.
 
 ## Results and evidence
 
@@ -69,7 +77,10 @@ A subagent returns an `OperationSubagentResult`: the task's id, the type, the re
 |---|---|---|
 | Turns with tools | 6, then 1 without | `SUBAGENT_MAX_ITERATIONS` |
 | Context window | 24 messages | `build_deep_agent` (`4 * SUBAGENT_MAX_ITERATIONS`) |
-| Messages dropped per overflow step | 2 | `MiddlewareSlidingWindow(step = 2)` |
+| Messages dropped per overflow step | 2 | `MiddlewareContextCompaction(step = 2)` |
+| Characters of tool results in the window | 12,000 | `SUBAGENT_TOOL_RESULT_CHARS` |
+| Newest tool results never cleared | 2 | `SUBAGENT_KEEP_TOOL_RESULTS` |
+| Characters of one tool result | 16,000 | `ToolExecutor.MAX_RESULT_CHARS` |
 | Last tool result kept in an empty report | 1,200 characters | `OperationSubagent.LAST_RESULT_CHARS` |
 | Temperature | 0.3, reasoning off | `build_deep_agent` |
 | Messages to a peer per step | 2 | `SUBAGENT_MAX_PEER_MESSAGES` |
@@ -85,7 +96,11 @@ A subagent returns an `OperationSubagentResult`: the task's id, the type, the re
 | `app/intelligence/agents/deep_agent/operation_layers/operation_subagents/operation_subagent_result.py` | `OperationSubagentResult` |
 | `app/intelligence/agents/deep_agent/prompts/subagent_*.py` | the role, shared, task, act and report prompts |
 | `app/intelligence/tools/tool_executor.py` | `ToolExecutor` |
-| `app/intelligence/middleware/context_window_middleware/middleware_sliding_window.py` | `MiddlewareSlidingWindow` |
+| `app/intelligence/middleware/context_window_middleware/middleware_context_compaction.py` | `MiddlewareContextCompaction` |
+| `app/intelligence/memory/short_term_memory/context_window/context_window_operation/context_window_policy_compact_tool_results.py` | `CompactToolResultsPolicy` |
+| `app/intelligence/memory/short_term_memory/context_window/context_window_operation/context_window_operation_clear_tool_results.py` | `ContextWindowOperationClearToolResults` |
+| `app/intelligence/middleware/tool_result_middleware/middleware_tool_result_inspection.py` | `MiddlewareToolResultInspection` |
+| `app/intelligence/middleware/tool_result_middleware/middleware_tool_result_limit.py` | `MiddlewareToolResultLimit` |
 | `app/server/builders/agent_builder/agent_builder.py` | `build_deep_agent`, `subagent_tool_factories`: toolsets, probes, models and limits |
 
 Tests: `tests/unit/agents/deep_agent/test_operation_subagent.py`, `test_operation_subagents_layer.py` and `test_operation_subagent_factory.py`, `tests/unit/tools/test_tool_executor.py` and the tests of each tool under `tests/unit/tools/`, `tests/unit/middleware/test_middleware_sliding_window.py`.
@@ -95,3 +110,5 @@ Tests: `tests/unit/agents/deep_agent/test_operation_subagent.py`, `test_operatio
 Each subagent is a span named by its type, with the task's id, the slot and the instruction, closed with the status, the report and the evidence. The slot's lease and release are events of their own. Inside the span, a Workspace step lists the files already in the sandbox, a Peer step names the worker it can message, and a Setup step holds the tools, the probes, the turn cap, the system prompt and the task message. Each turn is a step holding its context window (messages in the window against messages remembered), the model call and a span per tool call with its arguments, status and result, the security check of the result inside it. A reminder to act, running out of turns and a cleaned report are steps of their own, and each probe has a step before and after the loop, the latter with the facts it found.
 
 Before a task starts, an Inputs step lists the reports it receives, and every task that was not run leaves a step saying which failed step it was waiting for. The layer closes with a Schedule step: the time each task took, their sum, the wall time of the layer and the ratio between the two, which is how much the graph ran in parallel.
+
+When the window is compacted, a "Tool results cleared" step records how many results were replaced and how many characters that saved, and a result cut by the executor leaves a "Result cut" step with its full length.

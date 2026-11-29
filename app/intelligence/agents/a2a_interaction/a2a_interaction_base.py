@@ -3,7 +3,6 @@ from typing import Any, Optional, Self
 
 from app.intelligence.agents import AgentBase
 from app.intelligence.messages import MessageAI
-from app.intelligence.messages import MessageBase
 from app.intelligence.messages import MessageHuman
 from app.intelligence.agents import A2AInteractionType
 from app.intelligence.tracing import current_tracing_service
@@ -95,16 +94,16 @@ class A2AInteractionBase(ABC):
 
         tracer = current_tracing_service()
         receiver = self._receiver_of(sender)
-        text = self._text(message)
+        text = message.text
         with tracer.step("Deliver message", "a2a", {"characters": len(text), "message": text}) as span:
             delivered = self._transfer(sender, receiver, text)
             span["detail"] = f"{len(text)} characters sent, {len(delivered)} received intact" if delivered == text else f"{len(text)} characters sent, {len(delivered)} received"
         with tracer.step("Peer answers", "a2a", {"received": delivered}) as span:
             reply = receiver.execute(MessageHuman(content = delivered))
-            span["reply"] = self._text(reply)
-            span["detail"] = f"the peer answered in {len(self._text(reply))} characters"
-        with tracer.step("Deliver reply", "a2a", {"characters": len(self._text(reply))}) as span:
-            answer = self._transfer(receiver, sender, self._text(reply))
+            span["reply"] = reply.text
+            span["detail"] = f"the peer answered in {len(reply.text)} characters"
+        with tracer.step("Deliver reply", "a2a", {"characters": len(reply.text)}) as span:
+            answer = self._transfer(receiver, sender, reply.text)
             span["detail"] = f"{len(answer)} characters back to the sender"
         return MessageAI(content = answer)
 
@@ -114,9 +113,6 @@ class A2AInteractionBase(ABC):
         if sender is self._right:
             return self._left
         raise ValueError("The sender is not one of this interaction's agents.")
-
-    def _text(self, message: MessageBase) -> str:
-        return message.content if isinstance(message.content, str) else str(message.content)
 
     def __enter__(self) -> Self:
         self.establish_connection()

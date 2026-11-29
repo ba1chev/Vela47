@@ -45,16 +45,13 @@ class RagGenerationLayer(RagLayerBase):
     def layer_type(self) -> RagLayerType:
         return RagLayerType.GENERATION
 
-    def _text_of(self, content: object) -> str:
-        return content if isinstance(content, str) else str(content)
-
     def _build_prompt(self, context: RagContext) -> str:
         lines = ["SOURCES:"]
         for number, current_entry in enumerate(context.passages, start = 1):
             lines.append(f"[{number}] {current_entry.message.name}")
-            lines.append(self._text_of(current_entry.message.content))
+            lines.append(current_entry.message.text)
             lines.append("")
-        lines.append(f"QUESTION: {self._text_of(context.goal.content)}")
+        lines.append(f"QUESTION: {context.goal.text}")
         return "\n".join(lines)
 
     def _sources(self, context: RagContext) -> list[dict[str, Any]]:
@@ -68,7 +65,7 @@ class RagGenerationLayer(RagLayerBase):
                 "chunk_index": metadata.source.chunk_index if metadata is not None else None,
                 "section": metadata.section if metadata is not None else None,
                 "score": context.relevance.get(current_entry.message.id),
-                "excerpt": self._text_of(current_entry.message.content)[:self.EXCERPT_CHARS]
+                "excerpt": current_entry.message.text[:self.EXCERPT_CHARS]
             })
         return sources
 
@@ -77,7 +74,7 @@ class RagGenerationLayer(RagLayerBase):
             return [
                 MessageSystem(content = RAG_NO_SOURCES_PROMPT),
                 *context.history,
-                MessageHuman(content = self._text_of(context.goal.content))
+                MessageHuman(content = context.goal.text)
             ]
         return [
             MessageSystem(content = RAG_GENERATION_SYSTEM_PROMPT),

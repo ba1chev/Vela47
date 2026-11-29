@@ -32,9 +32,6 @@ class RagSecurityLayer(RagLayerBase):
     def layer_type(self) -> RagLayerType:
         return RagLayerType.SECURITY
 
-    def _text_of(self, content: object) -> str:
-        return content if isinstance(content, str) else str(content)
-
     def _source_of(self, entry: VectorDbMemoryEntry) -> str:
         title = entry.message.name or "an untitled document"
         if entry.metadata is None:
@@ -43,18 +40,18 @@ class RagSecurityLayer(RagLayerBase):
 
     def execute(self, context: RagContext) -> None:
         verdicts = [self._security_monitor.inspect(
-            SecurityPromptType.JAILBREAKING, self._text_of(context.goal.content), "the user's question"
+            SecurityPromptType.JAILBREAKING, context.goal.text, "the user's question"
         )]
         verdicts.extend(
             self._security_monitor.inspect(
-                SecurityPromptType.POISONING, self._text_of(current_message.content), "an earlier answer"
+                SecurityPromptType.POISONING, current_message.text, "an earlier answer"
             )
             for current_message in context.history
             if current_message.type is MessageType.AI_MESSAGE
         )
         verdicts.extend(
             self._security_monitor.inspect(
-                SecurityPromptType.POISONING, self._text_of(current_entry.message.content), self._source_of(current_entry)
+                SecurityPromptType.POISONING, current_entry.message.text, self._source_of(current_entry)
             )
             for current_entry in context.candidates
         )

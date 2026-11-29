@@ -18,10 +18,6 @@ class OutputParserJSON(OutputParserBase):
         return OutputParserType.JSON
 
     def parse(self, message: MessageAI) -> OutputJSON:
-        content = (
-            message.content
-            if isinstance(message.content, str)
-            else str(message.content)
-        )
+        content = message.text
         data = json.loads(content)
         return OutputJSON(raw = message, data = data)

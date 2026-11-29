@@ -3,6 +3,7 @@ import contextvars
 from typing import Optional
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
+from app.intelligence.text import shorten
 from app.intelligence.sandbox import SandboxSlot
 from app.intelligence.agents import OperationType
 from app.intelligence.agents import OperationTask
@@ -89,7 +90,7 @@ class OperationSubagentsLayer(OperationLayerBase):
         reports = []
         for current_id in task.depends_on:
             dependency, result = tasks[positions[current_id]], results[current_id]
-            content = result.content if len(result.content) <= self.REPORT_CHARS else result.content[:self.REPORT_CHARS - 1].rstrip() + "…"
+            content = shorten(result.content, self.REPORT_CHARS)
             monitor.inspect(SecurityPromptType.POISONING, content, f"the report of step {positions[current_id] + 1}")
             reports.append("\n".join([
                 SUBAGENT_INPUT_REPORT_TEMPLATE.format(
@@ -262,11 +263,7 @@ class OperationSubagentsLayer(OperationLayerBase):
                         interaction.append_right(subagent)
                     response = subagent.execute(self._message(task, inputs))
                     evidence = subagent.evidence + self._exchanges(peer_tool)
-                    content = (
-                        response.content
-                        if isinstance(response.content, str)
-                        else str(response.content)
-                    )
+                    content = response.text
                     status = "success"
                 except Exception as e:
                     content = str(e)

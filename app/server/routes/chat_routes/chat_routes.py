@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 
 from app.server.routes import authorize
 from app.server.routes import stream_chat
+from app.intelligence.text import shorten
 from app.server.routes import ChatAgentType
 from app.server.routes import find_chat_session
 from app.server.builders import build_rag_agent
@@ -26,10 +27,7 @@ chat_router = APIRouter(prefix = "/api/chat")
 
 
 def _title_for(message: str) -> str:
-    flattened = " ".join(message.split()) or "New chat"
-    if len(flattened) <= TITLE_CHARS:
-        return flattened
-    return flattened[:TITLE_CHARS - 1].rstrip() + "…"
+    return shorten(" ".join(message.split()) or "New chat", TITLE_CHARS)
 
 
 def _searchable_entries(request: Request, owner_id: str) -> list[VectorDbMemoryEntry]:

@@ -4,7 +4,7 @@
 # the kind of change it carries (see docs/operations/change_management.md):
 #   infrastructure: none | additive | breaking
 #   database:       none | expand | contract
-version: 2.2.0
+version: 2.3.0
 infrastructure: none
 database: none
-summary: Run the deep agent plan as a dependency graph, with independent steps in parallel and earlier reports passed on
+summary: Compact subagent context by clearing older tool results, and run every tool result through middleware

@@ -21,7 +21,7 @@ class VectorDbKeywordIndex:
     B = 0.75
 
     def __init__(self, entries: list[VectorDbMemoryEntry]) -> None:
-        documents = [tokenize(self._text_of(current_entry)) for current_entry in entries]
+        documents = [tokenize(current_entry.message.text) for current_entry in entries]
         self._frequencies: list[Counter] = [Counter(current_document) for current_document in documents]
         self._lengths: list[int] = [len(current_document) for current_document in documents]
         self._average_length: float = (sum(self._lengths) / len(self._lengths)) if self._lengths else 0.0
@@ -34,10 +34,6 @@ class VectorDbKeywordIndex:
             current_term: math.log(1.0 + (count - current_count + 0.5) / (current_count + 0.5))
             for current_term, current_count in containing.items()
         }
-
-    def _text_of(self, entry: VectorDbMemoryEntry) -> str:
-        content = entry.message.content
-        return content if isinstance(content, str) else str(content)
 
     def scores(self, query: str) -> list[float]:
         terms = tokenize(query)

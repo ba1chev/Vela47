@@ -2,6 +2,7 @@ import re
 import unicodedata
 from abc import abstractmethod
 
+from app.intelligence.text import shorten
 from app.intelligence.security import SecurityType
 from app.intelligence.security import SecurityBase
 from app.intelligence.security import SecurityPromptType
@@ -108,10 +109,7 @@ class SecurityPrompt(SecurityBase):
         ).strip()
 
     def _excerpt(self, text: str) -> str:
-        flattened = " ".join(text.split())
-        if len(flattened) <= self.EXCERPT_CHARS:
-            return flattened
-        return flattened[:self.EXCERPT_CHARS - 1].rstrip() + "…"
+        return shorten(" ".join(text.split()), self.EXCERPT_CHARS)
 
     def inspect(self, text: str) -> SecurityPromptVerdict:
         matches: dict[str, str] = {}

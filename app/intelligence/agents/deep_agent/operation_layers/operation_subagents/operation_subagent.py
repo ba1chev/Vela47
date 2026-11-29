@@ -140,7 +140,7 @@ class OperationSubagent(AgentBase):
         })
 
     def _report(self, response: MessageAI) -> MessageAI:
-        content = response.content if isinstance(response.content, str) else str(response.content)
+        content = response.text
         cleaned = self.TOOL_CALL_TEXT.sub("", content).strip()
         if cleaned == content.strip():
             return response
@@ -158,7 +158,7 @@ class OperationSubagent(AgentBase):
         )
         if last is None:
             return MessageAI(content = "This step ran out of turns before it did anything.")
-        result = last.content if isinstance(last.content, str) else str(last.content)
+        result = last.text
         return MessageAI(content = (
             f"This step ran out of turns before writing its report. Its last tool result, from "
             f"{last.name}, was:\n{result[:self.LAST_RESULT_CHARS]}"

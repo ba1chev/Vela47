@@ -43,7 +43,7 @@ class RagRerankingLayer(RagLayerBase):
         return RagLayerType.RERANKING
 
     def _passage_text(self, entry: VectorDbMemoryEntry) -> str:
-        content = entry.message.content if isinstance(entry.message.content, str) else str(entry.message.content)
+        content = entry.message.text
         return content[:self.PASSAGE_CHARS]
 
     def _output_schema(self, count: int) -> dict:
@@ -52,7 +52,7 @@ class RagRerankingLayer(RagLayerBase):
         return schema
 
     def _build_report(self, context: RagContext) -> str:
-        goal = context.goal.content if isinstance(context.goal.content, str) else str(context.goal.content)
+        goal = context.goal.text
         lines = [f"QUERY: {goal}"]
         if context.query and context.query != goal:
             lines.append(f"SAME QUERY, WITH ITS REFERENCES RESOLVED: {context.query}")
