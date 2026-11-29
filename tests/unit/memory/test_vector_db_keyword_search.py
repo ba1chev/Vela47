@@ -3,6 +3,7 @@ from app.intelligence.messages import MessageSystem
 from app.intelligence.memory import VectorDbMemoryEntry
 from app.intelligence.memory import VectorDbKeywordIndex
 from app.intelligence.memory import VectorDbOperationType
+from app.intelligence.memory import relative_score_fusion
 from app.intelligence.memory import reciprocal_rank_fusion
 from app.intelligence.memory import VectorDbOperationKeywordSearch
 
@@ -81,3 +82,33 @@ class TestReciprocalRankFusion:
     def test_each_item_appears_once(self):
         a, b = object(), object()
         assert len(reciprocal_rank_fusion([[a, b], [a, b]])) == 2
+
+
+class TestRelativeScoreFusion:
+    def test_scores_are_scaled_between_the_lowest_and_the_highest_of_their_list(self):
+        a, b, c = object(), object(), object()
+        fused = relative_score_fusion([[(a, 0.9), (b, 0.85), (c, 0.8)], [(b, 40.0), (c, 5.0)]], [1.0, 1.0])
+        assert [(current, round(score, 2)) for current, score in fused] == [(b, 1.5), (a, 1.0), (c, 0.0)]
+
+    def test_the_weight_decides_between_the_lists(self):
+        a, b, c = object(), object(), object()
+        fused = relative_score_fusion([[(a, 0.9), (b, 0.85), (c, 0.8)], [(b, 40.0), (a, 10.0), (c, 5.0)]], [1.0, 0.5])
+        assert [current for current, _ in fused] == [a, b, c]
+
+    def test_an_item_in_only_one_list_is_kept(self):
+        a, b = object(), object()
+        assert b in [current for current, _ in relative_score_fusion([[(a, 1.0)], [(b, 2.0)]], [1.0, 1.0])]
+
+    def test_a_single_score_counts_as_the_highest(self):
+        a = object()
+        assert relative_score_fusion([[(a, 3.0)]], [0.5]) == [(a, 0.5)]
+
+    def test_an_empty_list_adds_nothing(self):
+        a = object()
+        assert relative_score_fusion([[(a, 0.2)], []], [1.0, 1.0]) == [(a, 1.0)]
+
+
+class TestScored:
+    def test_keyword_search_returns_its_bm25_scores(self):
+        scored = VectorDbOperationKeywordSearch("E1042", 10).scored(ENTRIES)
+        assert all(score > 0.0 for _, score in scored) and len(scored) == 2
