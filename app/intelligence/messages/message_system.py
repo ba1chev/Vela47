@@ -12,5 +12,5 @@ class MessageSystem(MessageBase):
     type: Literal[MessageType.SYSTEM_MESSAGE] = MessageType.SYSTEM_MESSAGE
 
     def __str__(self) -> str:
-        body = self.content if isinstance(self.content, str) else str(self.content)
+        body = self.text
         return f"System: {body}"
