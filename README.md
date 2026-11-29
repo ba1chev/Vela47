@@ -68,8 +68,8 @@ Diagram of the pipeline, the subagents, their sandboxes and the A2A exchange, on
 |---|---|
 | Security | Inspects the request for jailbreaking and earlier answers for poisoning |
 | Planning | One structured call turns the request into at most four steps, each assigned to a type of subagent |
-| Decomposition | Makes each step a task that also carries the original request |
-| Subagents | Runs each task in a sandbox slot of its own, as a ReAct loop of at most six turns |
+| Decomposition | Makes each step a task that carries the original request and the earlier steps it builds on, keeping the plan an acyclic graph |
+| Subagents | Runs each task in a sandbox slot of its own, as a ReAct loop of at most six turns, up to three at once as soon as the steps it builds on have finished, and hands it their reports |
 | Merging | Streams the final answer from the reports and what the system checked itself |
 
 Each type of subagent gets only the tools its job needs, which also limits what injected text could make it do:
@@ -177,7 +177,7 @@ For development the server also runs directly with Python 3.15: install `require
 
 - The release pipeline and the dev, staging and prod environments are defined and checked in CI but have not been applied yet, so canary deployments are not verified live. An earlier single environment of the same stack ran on AWS. The agents are evaluated on the local models, not yet on Bedrock.
 - Prompt attacks are detected by signatures, so a paraphrase or another language passes, and findings are reported, never acted on. The real containment is that each subagent only has the tools its job needs.
-- Subagents within one run execute one after another, and stopping a run in the browser does not cancel it on the server.
+- Stopping a run in the browser does not cancel it on the server.
 - Vector search is brute force over the owner's chunks. That is fine within the 2 MB quota per user, not for large corpora.
 - Locally the server container holds the host's Docker socket, which is equivalent to root on the host, and the sandbox containers run as root. Neither is the case on AWS.
 - Web search goes through DuckDuckGo locally, which rate-limits busy addresses, and through Tavily on AWS, whose free plan allows 1,000 searches a month.
