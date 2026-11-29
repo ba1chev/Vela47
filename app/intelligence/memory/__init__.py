@@ -15,10 +15,12 @@ from app.intelligence.memory.short_term_memory.context_window.context_window_ope
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_slide import ContextWindowOperationSlide
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_summarize import ContextWindowOperationSummarize
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_truncate import ContextWindowOperationTruncate
+from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_clear_tool_results import CLEARED_TOOL_RESULT, ContextWindowOperationClearToolResults
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_factory.context_window_operation_registry import CONTEXT_WINDOW_OPERATION_REGISTRY
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_operation_factory.context_window_operation_factory import ContextWindowOperationFactory
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_policy_sliding_window import SlidingWindowPolicy
 from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_policy_summarize_oldest import SummarizeOldestPolicy
+from app.intelligence.memory.short_term_memory.context_window.context_window_operation.context_window_policy_compact_tool_results import CompactToolResultsPolicy
 from app.intelligence.memory.vector_db_memory.vector_db_memory_source import VectorDbMemorySource
 from app.intelligence.memory.vector_db_memory.vector_db_memory_metadata import VectorDbMemoryMetadata
 from app.intelligence.memory.vector_db_memory.vector_db_memory_entry import VectorDbMemoryEntry
@@ -91,10 +93,13 @@ __all__ = [
     "ContextWindowOperationSlide",
     "ContextWindowOperationSummarize",
     "ContextWindowOperationTruncate",
+    "CLEARED_TOOL_RESULT",
+    "ContextWindowOperationClearToolResults",
     "CONTEXT_WINDOW_OPERATION_REGISTRY",
     "ContextWindowOperationFactory",
     "SlidingWindowPolicy",
     "SummarizeOldestPolicy",
+    "CompactToolResultsPolicy",
     "VectorDbMemorySource",
     "VectorDbMemoryMetadata",
     "VectorDbMemoryEntry",
