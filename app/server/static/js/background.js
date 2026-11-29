@@ -2427,6 +2427,118 @@ function paintPuddles(context) {
   }
 }
 
+// A car parked by the curb, drawn as a box in the street's perspective. From the
+// middle of the street and above, its inner side, its end towards the viewer and its
+// top show: on the right the cars face away, so their tail lights show; on the left
+// they face the viewer. A hardtop has a glass cabin; a convertible shows its seats.
+function parkedCarItem(side, z0, length, color, convertible) {
+  const inner = side * 0.43;
+  const outer = side * 0.73;
+  const z1 = z0 + length;
+  const unit = cityUnit(z0);
+  const facesAway = side > 0;
+  const darker = shadeColor(color, -0.22);
+  const lighter = shadeColor(color, 0.18);
+  const P = (x, h, z) => cityPoint(x, h, z);
+  const cabin0 = z0 + length * (facesAway ? 0.3 : 0.25);
+  const cabin1 = z0 + length * (facesAway ? 0.68 : 0.62);
+  const cabinIn = inner + side * 0.035;
+  const cabinOut = outer - side * 0.035;
+  const points = [P(inner - side * 0.03, 0, z0), P(outer, 0.42, z0), P(inner - side * 0.03, 0, z1), P(outer, 0.42, z1), P(outer + side * 0.03, 0, z0)];
+
+  const wheel = (z) => {
+    const ring = [];
+    for (let step = 0; step < 14; step += 1) {
+      const angle = (Math.PI * 2 * step) / 14;
+      ring.push(P(inner, 0.075 + Math.sin(angle) * 0.075, z + Math.cos(angle) * 0.075));
+    }
+    return ring;
+  };
+
+  return {
+    z: z0, side, occluder: true, car: true,
+    box: boxOf(points),
+    footprint: boxOf(points),
+    draw: (context) => {
+      polygon(context, [P(inner - side * 0.03, 0, z0 - 0.04), P(outer + side * 0.03, 0, z0 - 0.04), P(outer + side * 0.03, 0, z1 + 0.04), P(inner - side * 0.03, 0, z1 + 0.04)], "rgba(10, 4, 20, .45)");
+
+      polygon(context, [P(inner, 0.06, z0), P(inner, 0.27, z0), P(inner, 0.27, z1), P(inner, 0.06, z1)], darker, SCENE.outline);
+      polygon(context, [P(inner, 0.18, z0), P(inner, 0.195, z0), P(inner, 0.195, z1), P(inner, 0.18, z1)], "#f4eef8");
+      polygon(context, [P(inner, 0.08, (z0 + z1) / 2), P(inner, 0.26, (z0 + z1) / 2)], null, "rgba(20, 6, 36, .55)");
+      for (const z of [z0 + length * 0.2, z1 - length * 0.2]) {
+        polygon(context, wheel(z), "#1a0f24", SCENE.outline);
+        const hub = wheel(z).map(([x, y], index, ring) => [
+          (x + ring[(index + 7) % 14][0]) / 2 + (x - ring[(index + 7) % 14][0]) * 0.22,
+          (y + ring[(index + 7) % 14][1]) / 2 + (y - ring[(index + 7) % 14][1]) * 0.22,
+        ]);
+        polygon(context, hub, "#cfd3e6");
+      }
+
+      const endZ = z0;
+      polygon(context, [P(inner, 0.06, endZ), P(inner, 0.27, endZ), P(outer, 0.27, endZ), P(outer, 0.06, endZ)], color, SCENE.outline);
+      polygon(context, [P(inner, 0.06, endZ), P(inner, 0.09, endZ), P(outer, 0.09, endZ), P(outer, 0.06, endZ)], "#e8e6f2", SCENE.outline);
+      for (const [from, to] of [[0, 0.06], [0.94, 1]]) {
+        const a = inner + (outer - inner) * from;
+        const b = inner + (outer - inner) * to;
+        polygon(context, [P(a, 0, endZ + 0.02), P(a, 0.07, endZ + 0.02), P(b, 0.07, endZ + 0.02), P(b, 0, endZ + 0.02)], "#1a0f24");
+      }
+      const lamp = (from, to, fill) => {
+        const a = inner + (outer - inner) * from;
+        const b = inner + (outer - inner) * to;
+        polygon(context, [P(a, 0.17, endZ), P(a, 0.22, endZ), P(b, 0.22, endZ), P(b, 0.17, endZ)], fill, SCENE.outline);
+      };
+      if (facesAway) {
+        lamp(0.06, 0.3, "#ff3355");
+        lamp(0.7, 0.94, "#ff3355");
+        lamp(0.4, 0.6, "#fff1f6");
+      } else {
+        lamp(0.06, 0.26, "#fff6d0");
+        lamp(0.74, 0.94, "#fff6d0");
+        lamp(0.34, 0.66, "#2a1240");
+      }
+
+      polygon(context, [P(inner, 0.27, z0), P(outer, 0.27, z0), P(outer, 0.27, z1), P(inner, 0.27, z1)], lighter, SCENE.outline);
+
+      if (convertible) {
+        polygon(context, [P(cabinIn, 0.27, cabin0), P(cabinOut, 0.27, cabin0), P(cabinOut, 0.27, cabin1), P(cabinIn, 0.27, cabin1)], "#2a1240", SCENE.outline);
+        for (const seat of [0.28, 0.72]) {
+          const a = cabinIn + (cabinOut - cabinIn) * (seat - 0.18);
+          const b = cabinIn + (cabinOut - cabinIn) * (seat + 0.18);
+          const back = facesAway ? cabin0 + 0.04 : cabin1 - 0.04;
+          polygon(context, [P(a, 0.27, back), P(a, 0.36, back), P(b, 0.36, back), P(b, 0.27, back)], "#fff1f6", SCENE.outline);
+        }
+        const screenZ = facesAway ? cabin1 : cabin0;
+        polygon(context, [P(cabinIn, 0.27, screenZ), P(cabinIn, 0.37, screenZ + (facesAway ? -0.03 : 0.03)), P(cabinOut, 0.37, screenZ + (facesAway ? -0.03 : 0.03)), P(cabinOut, 0.27, screenZ)], "rgba(140, 220, 255, .45)", SCENE.outline);
+      } else {
+        const near = facesAway ? cabin0 : cabin0;
+        const roof0 = cabin0 + 0.05;
+        const roof1 = cabin1 - 0.05;
+        polygon(context, [P(cabinIn, 0.27, near), P(cabinIn, 0.41, roof0), P(cabinIn, 0.41, roof1), P(cabinIn, 0.27, cabin1)], "#2b2050", SCENE.outline);
+        polygon(context, [P(cabinIn, 0.27, near), P(cabinOut, 0.27, near), P(cabinOut, 0.41, roof0), P(cabinIn, 0.41, roof0)], "#2b2050", SCENE.outline);
+        context.strokeStyle = "rgba(255, 190, 215, .55)";
+        context.lineWidth = Math.max(1, unit * 0.006);
+        context.beginPath();
+        context.moveTo(...P(cabinIn + side * 0.05, 0.29, near + 0.005));
+        context.lineTo(...P(cabinIn + side * 0.1, 0.39, roof0 - 0.005));
+        context.moveTo(...P(cabinIn + side * 0.09, 0.29, near + 0.005));
+        context.lineTo(...P(cabinIn + side * 0.12, 0.35, near + 0.03));
+        context.stroke();
+        polygon(context, [P(cabinIn, 0.41, roof0), P(cabinOut, 0.41, roof0), P(cabinOut, 0.41, roof1), P(cabinIn, 0.41, roof1)], color, SCENE.outline);
+      }
+    },
+  };
+}
+
+function shadeColor(hex, amount) {
+  const value = parseInt(hex.slice(1), 16);
+  const channel = (shift) => {
+    const base = (value >> shift) & 255;
+    const target = amount < 0 ? 0 : 255;
+    return Math.round(base + (target - base) * Math.abs(amount));
+  };
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
 // Everything on the sidewalks, sorted far to near and painted in that order, each with
 // what is behind a nearer building cut away. Lamps and palms take turns along the curb,
 // the traffic lights stand at the crosswalk, two signposts by the curb, and props fill
@@ -2444,6 +2556,12 @@ function paintSidewalks(context) {
   cityFront.push(trafficLightItem(1, CITY.crossing + 0.32), trafficLightItem(-1, CITY.crossing + 0.32));
   cityFront.push(signpostItem(-1, 1.55, "speed"), signpostItem(1, 1.5, "oneway"));
   for (const [z, h, sag] of [[1.25, 2.5, 0.25], [1.75, 2.85, 0.25], [2.4, 3.2, 0.22]]) cityFront.push(stringItem(z, h, sag));
+  cityFront.push(
+    parkedCarItem(1, 0.86, 0.5, "#ff5fa8", false),
+    parkedCarItem(1, 2.42, 0.5, "#6fe0c8", true),
+    parkedCarItem(-1, 1.3, 0.5, "#b08ae0", false),
+    parkedCarItem(-1, 2.5, 0.5, "#ffb48a", false),
+  );
 
   const random = seeded(2468);
   for (const side of [-1, 1]) {
