@@ -8,7 +8,7 @@
 }
 
 .modal::backdrop {
-  background: rgba(8, 12, 26, .55);
+  background: rgba(var(--shade-rgb), .55);
   backdrop-filter: blur(4px);
 }
 
@@ -18,16 +18,20 @@
   gap: 14px;
   padding: 22px;
   background: var(--panel-solid);
-  border: 1px solid var(--border-strong);
+  border: 1px solid rgba(var(--accent-rgb), .4);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  animation: rise .22s cubic-bezier(.2, .8, .2, 1);
+  box-shadow: var(--shadow), 0 0 40px -8px rgba(var(--accent-rgb), .5);
+  animation: menu-in .26s var(--ease);
 }
 
 .modal-card h2 {
   margin: 0 0 2px;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(var(--accent-rgb), .6);
 }
 
 .modal-actions {
