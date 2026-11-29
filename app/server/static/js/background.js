@@ -4,7 +4,13 @@
 // umbrellas, two rows of pastel art deco hotels with lit
 // windows, neon signs and blinking aviation lights, and a road with sidewalks through a
 // lawn down to the beach, lined with street lamps and palms that pass by as if the
-// viewer were driving towards the sea. Large palms frame the foreground.
+// viewer were driving towards the sea. Large palms frame the foreground. That is the
+// drive, shown at the sign-in gate. Signing in plays the arrival: the car speeds up,
+// the view rushes to the end of the road and the city fades in. The city is Ocean
+// Drive at street level, hotels with awnings, shop windows and neon blade signs on
+// both sides, palms and lamps on the sidewalks, and the beach, the sea and the sun at
+// the end of the street. It stands still: only the stars, the clouds, the water and
+// the neon move.
 //
 // The look is flat colour with soft gradients, two tones per surface and dark outlines,
 // all drawn with the canvas API: no image is loaded. Everything that never moves is
@@ -57,6 +63,7 @@ function makeLayer() {
 const skyLayer = makeLayer();
 const landLayer = makeLayer();
 const foregroundLayer = makeLayer();
+const cityLayer = makeLayer();
 
 let sceneWidth = 0;
 let sceneHeight = 0;
@@ -76,6 +83,10 @@ let shootingStar = null;
 let nextShootingStar = 0;
 let lastFrame = 0;
 let travel = 0;
+let mode = "drive";
+let cityPainted = false;
+let neonSigns = [];
+let arrival = null;
 
 // A seeded generator keeps the skyline, the mountains and the stars where they were
 // after a resize.
@@ -1034,10 +1045,335 @@ function drawBeacons(time) {
   }
 }
 
+// ---------- the city ----------
+
+// Street-level perspective: a point X to the side of the street's centre line, h above
+// the ground and z ahead stands at centre + X * half width / z across and at
+// horizon + depth * (1 - h) / z down, so the camera height is h = 1 and z = 1 is the
+// bottom of the screen. The street ends at the beach where the drive's sand begins.
+const CITY = {
+  street: 0.75,
+  walk: 1.15,
+  facade: 1.45,
+  front: 2.4,
+  near: 0.62,
+  end: 3.5,
+  words: ["HOTEL", "CAFE", "BAR", "OPEN", "MOTEL", "DINER", "DANCE", "VELA"],
+};
+
+function cityPoint(x, h, z) {
+  return [
+    sceneWidth / 2 + x * sceneWidth * 0.5 / z,
+    horizonY + (sceneHeight - horizonY) * (1 - h) / z,
+  ];
+}
+
+function polygon(context, points, fill, stroke) {
+  context.beginPath();
+  points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+  context.closePath();
+  if (fill) {
+    context.fillStyle = fill;
+    context.fill();
+  }
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = 1.5;
+    context.lineJoin = "round";
+    context.stroke();
+  }
+}
+
+// A quad on a facade, which runs along the street at x = side * facade, from depth
+// z0 to z1 and from height h0 to h1.
+function facadeQuad(side, z0, z1, h0, h1, inset = 0) {
+  const x = side * (CITY.facade - inset);
+  return [cityPoint(x, h0, z0), cityPoint(x, h1, z0), cityPoint(x, h1, z1), cityPoint(x, h0, z1)];
+}
+
+function paintStreet(context) {
+  const end = CITY.end;
+  const near = 0.3;
+  polygon(context, [cityPoint(-CITY.facade, 0, end), cityPoint(CITY.facade, 0, end), cityPoint(CITY.facade, 0, near), cityPoint(-CITY.facade, 0, near)],
+    verticalGradient(context, sandY, sceneHeight, SCENE.sidewalk));
+  polygon(context, [cityPoint(-CITY.street, 0, end), cityPoint(CITY.street, 0, end), cityPoint(CITY.street, 0, near), cityPoint(-CITY.street, 0, near)],
+    verticalGradient(context, sandY, sceneHeight, SCENE.asphalt));
+
+  context.save();
+  context.translate(sceneWidth / 2, sandY);
+  context.scale(1.4, 1);
+  const sheen = context.createRadialGradient(0, 0, 0, 0, 0, (sceneHeight - horizonY) * 0.8);
+  sheen.addColorStop(0, "rgba(255, 150, 110, .4)");
+  sheen.addColorStop(1, "rgba(255, 90, 150, 0)");
+  context.fillStyle = sheen;
+  context.fillRect(-sceneWidth, 0, sceneWidth * 2, sceneHeight);
+  context.restore();
+
+  for (const side of [-1, 1]) {
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(...cityPoint(side * CITY.street, 0, end));
+    context.lineTo(...cityPoint(side * CITY.street, 0, near));
+    context.stroke();
+    polygon(context, [cityPoint(side * 0.012, 0, end), cityPoint(side * 0.03, 0, end), cityPoint(side * 0.03, 0, near), cityPoint(side * 0.012, 0, near)], "#ffd65a");
+  }
+
+  for (let stripe = -5; stripe <= 5; stripe += 1) {
+    const x0 = stripe * 0.1 - 0.035;
+    const x1 = stripe * 0.1 + 0.035;
+    polygon(context, [cityPoint(x0, 0, 1.7), cityPoint(x1, 0, 1.7), cityPoint(x1, 0, 1.45), cityPoint(x0, 0, 1.45)], "rgba(255, 246, 250, .85)");
+  }
+}
+
+// One building on one side of the street, from depth z0 to z1 and h tall: its front
+// face towards the viewer, then the facade along the street, cel-shaded from a dark
+// near end to a sunlit far end, with an outline, a cornice, floors of windows, shop
+// windows under a striped awning, and sometimes a neon blade sign.
+function paintCityBuilding(context, random, side, z0, z1, h) {
+  const [lit, shade] = SCENE.facades[Math.floor(random() * SCENE.facades.length)];
+
+  const frontInner = cityPoint(side * CITY.facade, 0, z0);
+  const frontOuter = cityPoint(side * CITY.front, 0, z0);
+  const frontTop = cityPoint(side * CITY.facade, h, z0)[1];
+  polygon(context, [frontInner, [frontInner[0], frontTop], [frontOuter[0], frontTop], frontOuter], shade, SCENE.outline);
+
+  const face = facadeQuad(side, z0, z1, 0, h);
+  const gradient = context.createLinearGradient(face[0][0], 0, face[3][0], 0);
+  gradient.addColorStop(0, shade);
+  gradient.addColorStop(1, lit);
+  polygon(context, face, gradient, SCENE.outline);
+  polygon(context, facadeQuad(side, z0, z1, h - 0.08, h), "rgba(255, 220, 235, .45)");
+  polygon(context, [cityPoint(side * CITY.facade, h, z1), cityPoint(side * CITY.facade, h, z0)], null, "rgba(255, 186, 160, .7)");
+
+  const length = z1 - z0;
+  const columns = Math.max(2, Math.round(length / 0.3));
+  for (let floor = 1.15; floor < h - 0.35; floor += 0.42) {
+    for (let column = 0; column < columns; column += 1) {
+      const u0 = z0 + length * (column + 0.3) / columns;
+      const u1 = z0 + length * (column + 0.7) / columns;
+      const isLit = random() < 0.32;
+      polygon(context, facadeQuad(side, u0, u1, floor, floor + 0.2),
+        isLit ? SCENE.windows[random() < 0.8 ? 0 : Math.floor(random() * SCENE.windows.length)] : "rgba(30, 12, 58, .85)");
+    }
+  }
+
+  const shops = Math.max(1, Math.round(length / 0.7));
+  for (let shop = 0; shop < shops; shop += 1) {
+    const u0 = z0 + length * (shop + 0.15) / shops;
+    const u1 = z0 + length * (shop + 0.85) / shops;
+    polygon(context, facadeQuad(side, u0, u1, 0.08, 0.62), random() < 0.7 ? "rgba(255, 214, 140, .85)" : "rgba(160, 240, 255, .7)", SCENE.outline);
+  }
+
+  const [first, second] = [["#ff5fa8", "#fff1f6"], ["#22c8e0", "#fff1f6"], ["#ffb43d", "#fff1f6"]][Math.floor(random() * 3)];
+  const stripes = Math.max(4, Math.round(length * 10));
+  for (let stripe = 0; stripe < stripes; stripe += 1) {
+    const u0 = z0 + length * stripe / stripes;
+    const u1 = z0 + length * (stripe + 1) / stripes;
+    polygon(context, [
+      cityPoint(side * CITY.facade, 0.92, u0), cityPoint(side * CITY.facade, 0.92, u1),
+      cityPoint(side * (CITY.facade - 0.14), 0.7, u1), cityPoint(side * (CITY.facade - 0.14), 0.7, u0),
+    ], stripe % 2 ? second : first);
+  }
+  polygon(context, [
+    cityPoint(side * CITY.facade, 0.92, z0), cityPoint(side * CITY.facade, 0.92, z1),
+    cityPoint(side * (CITY.facade - 0.14), 0.7, z1), cityPoint(side * (CITY.facade - 0.14), 0.7, z0),
+  ], null, SCENE.outline);
+
+  if (length > 0.6 && random() < 0.75) {
+    const z = z0 + length * (0.3 + random() * 0.4);
+    const [x1, bottom] = cityPoint(side * CITY.facade, 1.2, z);
+    const [x2, top] = cityPoint(side * (CITY.facade - 0.13), Math.min(h - 0.2, 1.2 + 0.85 + random() * 0.35), z);
+    neonSigns.push({
+      x: Math.min(x1, x2), y: top, width: Math.abs(x2 - x1), height: bottom - top,
+      word: CITY.words[Math.floor(random() * CITY.words.length)],
+      color: random() < 0.5 ? SCENE.pink : SCENE.cyan,
+      phase: random() * 10000,
+    });
+  }
+}
+
+// A neon blade sign, a dark board standing out from the facade with a glowing border
+// and its word spelled down it.
+function paintNeonSign(context, sign, dim) {
+  const { x, y, width, height, word, color } = sign;
+  context.save();
+  context.fillStyle = "#1a0830";
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 1.5;
+  context.fillRect(x, y, width, height);
+  context.strokeRect(x, y, width, height);
+  const alpha = dim ? 0.35 : 1;
+  context.shadowColor = `rgba(${color}, ${0.9 * alpha})`;
+  context.shadowBlur = Math.max(4, width * 0.4);
+  context.strokeStyle = `rgba(${color}, ${alpha})`;
+  context.lineWidth = Math.max(1, width * 0.06);
+  context.strokeRect(x + width * 0.14, y + width * 0.14, width * 0.72, height - width * 0.28);
+  const size = Math.min(width * 0.5, (height - width * 0.4) / word.length * 0.9);
+  context.font = `700 ${size}px "Exo 2", sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = `rgba(255, 240, 250, ${alpha})`;
+  const step = (height - width * 0.4) / word.length;
+  [...word].forEach((letter, index) => context.fillText(letter, x + width / 2, y + width * 0.2 + step * (index + 0.5)));
+  context.restore();
+}
+
+function paintCityLamp(context, side, z) {
+  const [x, y] = cityPoint(side * CITY.walk, 0, z);
+  const [, headY] = cityPoint(side * CITY.walk, 1.7, z);
+  const armX = cityPoint(side * (CITY.walk - 0.18), 1.7, z)[0];
+  const scale = 1 / z;
+  context.strokeStyle = SCENE.outline;
+  context.lineCap = "round";
+  context.lineWidth = Math.max(1.5, 7 * scale);
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x, headY);
+  context.quadraticCurveTo(x, headY - 12 * scale, armX, headY - 4 * scale);
+  context.stroke();
+  context.fillStyle = "#ffe9b0";
+  context.beginPath();
+  context.ellipse(armX, headY, Math.max(2, 14 * scale), Math.max(1, 6 * scale), 0, 0, Math.PI * 2);
+  context.fill();
+  const glow = (y - headY) * 0.7;
+  context.drawImage(lampGlow, armX - glow / 2, headY - glow / 2, glow, glow);
+}
+
+function paintCity(context) {
+  neonSigns = [];
+  paintBeach(context);
+  paintStreet(context);
+  const random = seeded(1986);
+  for (const side of [-1, 1]) {
+    const blocks = [];
+    let z = CITY.near;
+    while (z < CITY.end - 0.3) {
+      const length = 0.55 + random() * 0.9;
+      blocks.push([z, Math.min(CITY.end - 0.2, z + length), 2.2 + random() * 2.6]);
+      z += length;
+    }
+    for (const [z0, z1, h] of blocks.reverse()) paintCityBuilding(context, random, side, z0, z1, h);
+  }
+  for (const sign of neonSigns) paintNeonSign(context, sign, false);
+
+  for (let index = 0; index < 8; index += 1) {
+    const z = CITY.end - 0.35 - index * 0.45;
+    if (z < 0.7) break;
+    for (const side of [-1, 1]) {
+      if (index % 2) {
+        paintCityLamp(context, side, z);
+      } else {
+        const sprite = palmSprites[side < 0 ? 1 : 0];
+        const [x, y] = cityPoint(side * CITY.walk, 0, z);
+        const height = (y - cityPoint(side * CITY.walk, 2.5, z)[1]);
+        const width = height * sprite.width / sprite.height;
+        context.drawImage(sprite, x - width / 2, y - height, width, height);
+      }
+    }
+  }
+}
+
+// Each sign now and then flickers off for a moment, like a tube about to go.
+function drawNeonFlicker(time) {
+  if (REDUCED_MOTION) return;
+  for (const sign of neonSigns) {
+    const cycle = (time + sign.phase) % 9000;
+    if (cycle > 160 && !(cycle > 300 && cycle < 380)) continue;
+    paintNeonSign(sceneContext, sign, true);
+  }
+}
+
+function drawCity(time) {
+  sceneContext.drawImage(skyLayer.canvas, 0, 0);
+  drawStars(time);
+  drawShootingStar(time);
+  drawClouds(time);
+  drawGlints(time);
+  drawVessels(time);
+  sceneContext.drawImage(cityLayer.canvas, 0, 0);
+  drawNeonFlicker(time);
+}
+
+function ensureCity() {
+  if (cityPainted) return;
+  cityLayer.context.clearRect(0, 0, sceneWidth, sceneHeight);
+  paintCity(cityLayer.context);
+  cityPainted = true;
+}
+
+// ---------- the arrival ----------
+
+const ARRIVAL_MS = 1700;
+
+function smoothstep(from, to, value) {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+// The drive speeds up and the view rushes towards the end of the road, then the city
+// fades in, settling from slightly close to where it stands.
+function drawArrival(time) {
+  const progress = Math.min(1, (time - arrival.started) / ARRIVAL_MS);
+  const rush = Math.pow(Math.min(1, progress / 0.85), 3);
+  const zoom = 1 + rush * 2.4;
+  sceneContext.save();
+  sceneContext.translate(sceneWidth / 2, sandY);
+  sceneContext.scale(zoom, zoom);
+  sceneContext.translate(-sceneWidth / 2, -sandY);
+  drawScene(time);
+  sceneContext.restore();
+
+  const reveal = smoothstep(0.5, 1, progress);
+  if (reveal > 0) {
+    const settle = 1 + (1 - reveal) * 0.12;
+    sceneContext.save();
+    sceneContext.globalAlpha = reveal;
+    sceneContext.translate(sceneWidth / 2, sandY);
+    sceneContext.scale(settle, settle);
+    sceneContext.translate(-sceneWidth / 2, -sandY);
+    drawCity(time);
+    sceneContext.restore();
+  }
+
+  if (progress >= 1) {
+    mode = "city";
+    const done = arrival.done;
+    arrival = null;
+    done();
+  }
+}
+
+// Called by the gate: the drive while signed out, the city once in.
+function showDriveScene() {
+  mode = "drive";
+  arrival = null;
+}
+
+function showCityScene() {
+  if (!sceneContext) return;
+  ensureCity();
+  mode = "city";
+  arrival = null;
+  drawCity(performance.now());
+}
+
+function travelToCity() {
+  if (!sceneContext || REDUCED_MOTION || document.hidden) {
+    showCityScene();
+    return Promise.resolve();
+  }
+  ensureCity();
+  return new Promise((done) => {
+    arrival = { started: performance.now(), done };
+    mode = "arrival";
+  });
+}
+
 // ---------- frames ----------
 
 function paintLayers() {
-  for (const layer of [skyLayer, landLayer, foregroundLayer]) {
+  for (const layer of [skyLayer, landLayer, foregroundLayer, cityLayer]) {
     layer.canvas.width = sceneWidth;
     layer.canvas.height = sceneHeight;
   }
@@ -1050,6 +1386,8 @@ function paintLayers() {
   paintSea(skyLayer.context);
   paintLand(landLayer.context);
   paintForeground(foregroundLayer.context);
+  cityPainted = false;
+  if (mode !== "drive") ensureCity();
 }
 
 function drawScene(time) {
@@ -1073,7 +1411,13 @@ function resizeScene() {
   placeStars();
   placeClouds();
   placeGlints();
-  drawScene(performance.now());
+  drawFrame(performance.now());
+}
+
+function drawFrame(time) {
+  if (mode === "arrival") drawArrival(time);
+  else if (mode === "city") drawCity(time);
+  else drawScene(time);
 }
 
 function animateScene(time) {
@@ -1081,8 +1425,9 @@ function animateScene(time) {
   if (document.hidden || time - lastFrame < SCENE.frameMs) return;
   const elapsed = lastFrame ? Math.min(time - lastFrame, 100) : 0;
   lastFrame = time;
-  travel = (travel + SCENE.speed * elapsed / 1000) % 600;
-  drawScene(time);
+  const boost = arrival ? 1 + 30 * Math.pow(Math.min(1, (time - arrival.started) / ARRIVAL_MS), 2) : 1;
+  if (mode !== "city") travel = (travel + SCENE.speed * boost * elapsed / 1000) % 600;
+  drawFrame(time);
 }
 
 if (sceneContext) {
