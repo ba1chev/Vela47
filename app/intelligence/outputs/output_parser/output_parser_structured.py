@@ -31,11 +31,7 @@ class OutputParserStructured(OutputParserBase, Generic[T]):
         return OutputParserType.STRUCTURED
 
     def parse(self, message: MessageAI) -> OutputStructured[T]:
-        content = (
-            message.content
-            if isinstance(message.content, str)
-            else str(message.content)
-        )
+        content = message.text
         block = self.CODE_BLOCK.match(content)
         data = self._schema.model_validate_json(block.group(1) if block else content)
         return OutputStructured(raw = message, data = data)
