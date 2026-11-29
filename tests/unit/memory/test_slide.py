@@ -27,3 +27,8 @@ class TestSlide:
 
     def test_operation_type(self):
         assert ContextWindowOperationSlide().operation_type == ContextWindowOperationType.SLIDE
+
+
+    def test_the_first_messages_can_be_kept(self):
+        result = ContextWindowOperationSlide(step = 2, keep_first = 1).apply(make_messages("task", "b", "c", "d"))
+        assert [current.content for current in result] == ["task", "d"]
