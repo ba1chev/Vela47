@@ -25,10 +25,10 @@ class ContextWindowOperationFlatten(ContextWindowOperation):
         for msg in messages[1:]:
             if msg.type == current.type:
                 current_content = (
-                    current.content if isinstance(current.content, str) else str(current.content)
+                    current.text
                 )
                 msg_content = (
-                    msg.content if isinstance(msg.content, str) else str(msg.content)
+                    msg.text
                 )
                 current = current.model_copy(update = {"content": current_content + "\n" + msg_content})
             else:
