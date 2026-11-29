@@ -19,7 +19,7 @@ class TestBootstrap:
         assert all(f'"{prefix}:environment:{current}"' in BOOTSTRAP for current in environments)
 
     def test_the_trusted_subject_is_the_immutable_one_of_this_repository(self):
-        assert value("SUBJECT_PREFIX") in (REPOSITORY / "docs" / "open_id_connect.md").read_text()
+        assert value("SUBJECT_PREFIX") in (REPOSITORY / "docs" / "operations" / "open_id_connect.md").read_text()
 
     def test_a_session_lasts_as_long_as_the_longest_job_asks_for(self):
         asked = [int(current) for current in re.findall(r"role-duration-seconds: (\d+)", (WORKFLOWS / "deployment.yaml").read_text())]
