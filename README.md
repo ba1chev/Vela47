@@ -31,18 +31,18 @@ Each AWS environment lives in `eu-central-1`. Users reach it over HTTPS through 
 
 ## RAG agent
 
-The RAG agent answers from the user's own documents and cites the passage behind every claim. It works in two phases: a document is prepared once, at upload, and every question then runs through a fixed pipeline.
+The RAG agent answers from the user's own documents and cites the passage behind every claim. It works in two phases: a document is prepared once, at upload, and every question then runs through a fixed pipeline. Each stage is described in full in [`docs/agents/rag_agent/`](docs/agents/rag_agent/): [loading](docs/agents/rag_agent/loading.md), [chunking](docs/agents/rag_agent/chunking.md), [metadata](docs/agents/rag_agent/metadata.md), [retrieval](docs/agents/rag_agent/retrieval.md), [reranking](docs/agents/rag_agent/reranking.md) and [generation](docs/agents/rag_agent/generation.md).
 
 <!--
 Diagram of the whole agent, ingestion and answering, once drawn:
-![RAG agent](docs/rag_agent/rag_agent.png)
+![RAG agent](docs/agents/rag_agent/rag_agent.png)
 -->
 
 **Ingestion.** A loader extracts the text of a PDF, a Word document, a web page or a text file. The semantic chunker then cuts it where the topic changes rather than at a fixed length. Every sentence is embedded, and for each gap between two sentences the windows of three sentences on either side are compared: the deeper the similarity dips below the peaks around it, the cheaper a cut there, and a cut at a paragraph break is cheaper still. Growing a chunk is cheap while a sentence stays on its topic. An A* search over the states (next sentence, start of the current chunk) then chooses all the cuts of the document together, keeping every chunk between 200 and 800 characters. Each chunk is embedded and described by its position, the headings above it, the nearest general topic and its keywords, and stored with its vector.
 
 <!--
 Diagram of ingestion and the semantic chunker, once drawn:
-![Ingestion](docs/rag_agent/ingestion.png)
+![Ingestion](docs/agents/rag_agent/ingestion.png)
 -->
 
 **Answering.** Each question passes through five layers:
@@ -57,11 +57,11 @@ Diagram of ingestion and the semantic chunker, once drawn:
 
 ## Deep agent
 
-The deep agent takes on tasks that need more than one step: research across the documents and the web, or code that has to be written and tested. It plans the work, has a specialized subagent carry out each step, and merges their reports into one answer.
+The deep agent takes on tasks that need more than one step: research across the documents and the web, or code that has to be written and tested. It plans the work, has a specialized subagent carry out each step, and merges their reports into one answer. Each part is described in full in [`docs/agents/deep_agent/`](docs/agents/deep_agent/): [planning](docs/agents/deep_agent/planning.md), [subagents](docs/agents/deep_agent/subagents.md), [probes](docs/agents/deep_agent/probes.md), [sandbox](docs/agents/deep_agent/sandbox.md), [agent-to-agent messages](docs/agents/deep_agent/a2a.md) and [merging](docs/agents/deep_agent/merging.md).
 
 <!--
 Diagram of the pipeline, the subagents, their sandboxes and the A2A exchange, once drawn:
-![Deep agent](docs/deep_agent/deep_agent.png)
+![Deep agent](docs/agents/deep_agent/deep_agent.png)
 -->
 
 | Layer | What it does |
@@ -148,11 +148,11 @@ How changes reach AWS is written down as process documents in `docs/`, starting 
 
 | Document | What it covers |
 |---|---|
-| [Release process](docs/release_process.md) | How a change travels from a branch to production: continuous integration on every pull request, a versioned release built once on merge, and its promotion to dev, staging and prod, with rollback, teardown and hotfixes |
-| [Change management](docs/change_management.md) | What differs between the three environments, the kinds of change a release declares (infrastructure, database), the release patterns they require and who approves what |
-| [Deployment order](docs/deployment_order.md) | The Terraform root modules of the account and of each environment, the order they are applied in and the reverse order they are destroyed in |
-| [Dependency management](docs/dependency_management.md) | Where every dependency is pinned (packages, base images, Terraform providers, actions) and how Dependabot updates reach a release |
-| [OpenID Connect](docs/open_id_connect.md) | How the workflows reach AWS without stored keys: the role they assume, its trust policy and its permissions |
+| [Release process](docs/operations/release_process.md) | How a change travels from a branch to production: continuous integration on every pull request, a versioned release built once on merge, and its promotion to dev, staging and prod, with rollback, teardown and hotfixes |
+| [Change management](docs/operations/change_management.md) | What differs between the three environments, the kinds of change a release declares (infrastructure, database), the release patterns they require and who approves what |
+| [Deployment order](docs/operations/deployment_order.md) | The Terraform root modules of the account and of each environment, the order they are applied in and the reverse order they are destroyed in |
+| [Dependency management](docs/operations/dependency_management.md) | Where every dependency is pinned (packages, base images, Terraform providers, actions) and how Dependabot updates reach a release |
+| [OpenID Connect](docs/operations/open_id_connect.md) | How the workflows reach AWS without stored keys: the role they assume, its trust policy and its permissions |
 
 ## Running locally
 
