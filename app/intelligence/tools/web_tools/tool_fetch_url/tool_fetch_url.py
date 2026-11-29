@@ -73,7 +73,7 @@ class ToolFetchUrl(ToolBase[ToolFetchUrlInput, str]):
         )
         if not shows_links:
             return
-        text = message.content if isinstance(message.content, str) else str(message.content)
+        text = message.text
         self._shown.update(self._normalize(current_url) for current_url in self.URL_PATTERN.findall(text))
 
     def _load(self, url: str) -> tuple[str, LoaderDocument, bool]:
