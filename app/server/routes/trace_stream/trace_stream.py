@@ -2,6 +2,7 @@ import json
 import asyncio
 from typing import Any, AsyncIterator
 
+from app.intelligence.text import shorten
 from app.intelligence.tracing import TraceEvent
 from app.intelligence.tracing import TraceEventType
 from app.intelligence.tracing import TracingServiceBase
@@ -25,7 +26,7 @@ def trace_frame(event: TraceEvent) -> str:
 
 def shorten_trace_text(value: Any) -> Any:
     if isinstance(value, str):
-        return value if len(value) <= TRACE_TEXT_CHARS else value[:TRACE_TEXT_CHARS - 1].rstrip() + "…"
+        return shorten(value, TRACE_TEXT_CHARS)
     if isinstance(value, list):
         return [shorten_trace_text(current) for current in value]
     if isinstance(value, dict):
