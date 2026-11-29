@@ -8,7 +8,9 @@ Locally it runs on Docker in one of two ways: with its models served by Ollama o
 
 ## Demo
 
-[Watch the demo](docs/videos/vela47_demo.mp4) (1:30, the waits sped up). It signs in, then asks the RAG agent two questions about a hotel handbook uploaded as a Word file: one answered from three sections with citations, and one whose passage holds an injected instruction, which the security layer flags and the answer ignores. Then the deep agent researches the ISBN-10 and ISBN-13 check digits in parallel, writes validators for both and runs their tests in the sandbox. The trace beside the chat shows every step.
+https://github.com/user-attachments/assets/24d239bd-a202-4f4e-ade1-d2c7d7434119
+
+The demo (1:30, the waits sped up; also in [docs/videos](docs/videos/vela47_demo.mp4)) signs in, then asks the RAG agent two questions about a hotel handbook uploaded as a Word file: one answered from three sections with citations, and one whose passage holds an injected instruction, which the security layer flags and the answer ignores. Then the deep agent researches the ISBN-10 and ISBN-13 check digits in parallel, writes validators for both and runs their tests in the sandbox. The trace beside the chat shows every step.
 
 ## Architecture
 
