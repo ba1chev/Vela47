@@ -85,6 +85,9 @@ let travel = 0;
 let mode = "drive";
 let cityPainted = false;
 let neonSigns = [];
+let cityLife = { windows: [], flags: [], openSigns: [], marquee: [], strings: [], puddles: [], lights: [] };
+let cityBuildings = [];
+let cityFront = [];
 let arrival = null;
 
 // A seeded generator keeps the skyline, the mountains and the stars where they were
@@ -1643,6 +1646,7 @@ const CITY = {
   front: 2.4,
   near: 0.62,
   end: 3.5,
+  crossing: 1.85,
   words: ["HOTEL", "CAFE", "BAR", "OPEN", "MOTEL", "DINER", "DANCE", "VELA"],
 };
 
@@ -1707,21 +1711,26 @@ function paintStreet(context) {
   for (let stripe = -5; stripe <= 5; stripe += 1) {
     const x0 = stripe * 0.1 - 0.035;
     const x1 = stripe * 0.1 + 0.035;
-    polygon(context, [cityPoint(x0, 0, 1.7), cityPoint(x1, 0, 1.7), cityPoint(x1, 0, 1.45), cityPoint(x0, 0, 1.45)], "rgba(255, 246, 250, .85)");
+    polygon(context, [cityPoint(x0, 0, CITY.crossing + 0.25), cityPoint(x1, 0, CITY.crossing + 0.25), cityPoint(x1, 0, CITY.crossing), cityPoint(x0, 0, CITY.crossing)], "rgba(255, 246, 250, .85)");
   }
 }
 
 // One building on one side of the street, from depth z0 to z1 and h tall: its front
 // face towards the viewer, then the facade along the street, cel-shaded from a dark
-// near end to a sunlit far end, with an outline, a cornice, floors of windows, shop
-// windows under a striped awning, and sometimes a neon blade sign.
-function paintCityBuilding(context, random, side, z0, z1, h) {
+// near end to a sunlit far end, with an outline, a cornice, pilasters, floors of
+// windows under art deco eyebrows, balconies or air conditioners, shop windows under a
+// striped awning, and sometimes a neon blade sign. What it records, its outline for
+// what stands behind it and the details that come alive, carries its side and its
+// order, so later checks know which buildings stand in front of which.
+function paintCityBuilding(context, random, side, order, z0, z1, h) {
   const [lit, shade] = SCENE.facades[Math.floor(random() * SCENE.facades.length)];
 
   const frontInner = cityPoint(side * CITY.facade, 0, z0);
   const frontOuter = cityPoint(side * CITY.front, 0, z0);
   const frontTop = cityPoint(side * CITY.facade, h, z0)[1];
-  polygon(context, [frontInner, [frontInner[0], frontTop], [frontOuter[0], frontTop], frontOuter], shade, SCENE.outline);
+  const front = [frontInner, [frontInner[0], frontTop], [frontOuter[0], frontTop], frontOuter];
+  polygon(context, front, shade, SCENE.outline);
+  paintFrontDetails(context, random, side, order, z0, h, frontInner[0], frontOuter[0], frontTop);
 
   const face = facadeQuad(side, z0, z1, 0, h);
   const gradient = context.createLinearGradient(face[0][0], 0, face[3][0], 0);
@@ -1730,16 +1739,62 @@ function paintCityBuilding(context, random, side, z0, z1, h) {
   polygon(context, face, gradient, SCENE.outline);
   polygon(context, facadeQuad(side, z0, z1, h - 0.08, h), "rgba(255, 220, 235, .45)");
   polygon(context, [cityPoint(side * CITY.facade, h, z1), cityPoint(side * CITY.facade, h, z0)], null, "rgba(255, 186, 160, .7)");
+  cityBuildings.push({
+    side, order, z0, z1, h, front,
+    shapes: [front, convexHull([...face, ...facadeQuad(side, z0, z1, 0, h, 0.15)])],
+  });
 
   const length = z1 - z0;
   const columns = Math.max(2, Math.round(length / 0.3));
+  const balconies = random() < 0.4;
+  const inset = (amount) => side * (CITY.facade - amount);
+  const along = (u) => Math.min(z1, Math.max(z0, u));
+
+  for (let pillar = 0; pillar <= columns; pillar += columns) {
+    const u = z0 + length * pillar / columns;
+    polygon(context, facadeQuad(side, along(u - 0.03), along(u + 0.03), 0.95, h - 0.08), "rgba(255, 230, 240, .18)");
+  }
+
   for (let floor = 1.15; floor < h - 0.35; floor += 0.42) {
     for (let column = 0; column < columns; column += 1) {
       const u0 = z0 + length * (column + 0.3) / columns;
       const u1 = z0 + length * (column + 0.7) / columns;
       const isLit = random() < 0.32;
-      polygon(context, facadeQuad(side, u0, u1, floor, floor + 0.2),
+      const quad = facadeQuad(side, u0, u1, floor, floor + 0.2);
+      polygon(context, quad,
         isLit ? SCENE.windows[random() < 0.8 ? 0 : Math.floor(random() * SCENE.windows.length)] : "rgba(30, 12, 58, .85)");
+      polygon(context, [cityPoint(side * CITY.facade, floor + 0.1, u0), cityPoint(side * CITY.facade, floor + 0.1, u1)], null, "rgba(20, 6, 36, .35)");
+      polygon(context, [
+        cityPoint(side * CITY.facade, floor + 0.25, along(u0 - 0.02)), cityPoint(side * CITY.facade, floor + 0.25, along(u1 + 0.02)),
+        cityPoint(inset(0.05), floor + 0.24, along(u1 + 0.02)), cityPoint(inset(0.05), floor + 0.24, along(u0 - 0.02)),
+      ], "rgba(255, 236, 244, .7)", "rgba(20, 6, 36, .5)");
+      const airConditioner = !balconies && random() < 0.18;
+      if (!balconies && !airConditioner && z0 < 3 && random() < 0.6) {
+        cityLife.windows.push({ quad, box: boxOf(quad), z: (u0 + u1) / 2, side, order, phase: random() * 20000, period: 9000 + random() * 14000 });
+      }
+      if (airConditioner) {
+        polygon(context, [
+          cityPoint(side * CITY.facade, floor - 0.02, u0 + 0.02), cityPoint(side * CITY.facade, floor - 0.02, u1 - 0.02),
+          cityPoint(inset(0.07), floor - 0.02, u1 - 0.02), cityPoint(inset(0.07), floor - 0.02, u0 + 0.02),
+          cityPoint(inset(0.07), floor - 0.14, u0 + 0.02), cityPoint(side * CITY.facade, floor - 0.14, u0 + 0.02),
+        ], "#dcd2e8", SCENE.outline);
+      }
+    }
+    if (balconies) {
+      polygon(context, [
+        cityPoint(side * CITY.facade, floor - 0.03, z0 + 0.04), cityPoint(side * CITY.facade, floor - 0.03, z1 - 0.04),
+        cityPoint(inset(0.11), floor - 0.03, z1 - 0.04), cityPoint(inset(0.11), floor - 0.03, z0 + 0.04),
+      ], "rgba(255, 230, 240, .55)", SCENE.outline);
+      context.strokeStyle = "rgba(255, 246, 250, .8)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(...cityPoint(inset(0.11), floor + 0.16, z0 + 0.04));
+      context.lineTo(...cityPoint(inset(0.11), floor + 0.16, z1 - 0.04));
+      for (let post = z0 + 0.04; post <= z1 - 0.04; post += 0.05) {
+        context.moveTo(...cityPoint(inset(0.11), floor - 0.03, post));
+        context.lineTo(...cityPoint(inset(0.11), floor + 0.16, post));
+      }
+      context.stroke();
     }
   }
 
@@ -1747,7 +1802,20 @@ function paintCityBuilding(context, random, side, z0, z1, h) {
   for (let shop = 0; shop < shops; shop += 1) {
     const u0 = z0 + length * (shop + 0.15) / shops;
     const u1 = z0 + length * (shop + 0.85) / shops;
-    polygon(context, facadeQuad(side, u0, u1, 0.08, 0.62), random() < 0.7 ? "rgba(255, 214, 140, .85)" : "rgba(160, 240, 255, .7)", SCENE.outline);
+    const glass = facadeQuad(side, u0, u1, 0.08, 0.62);
+    polygon(context, glass, random() < 0.7 ? "rgba(255, 214, 140, .85)" : "rgba(160, 240, 255, .7)", SCENE.outline);
+    polygon(context, facadeQuad(side, u0 + (u1 - u0) * 0.1, u1 - (u1 - u0) * 0.1, 0.1, 0.24), "rgba(120, 50, 90, .45)");
+    if (random() < 0.45) {
+      const box = boxOf(facadeQuad(side, u0 + (u1 - u0) * 0.15, u1 - (u1 - u0) * 0.15, 0.3, 0.5));
+      cityLife.openSigns.push({ box, z: (u0 + u1) / 2, side, order, phase: random() * 5000 });
+    }
+  }
+  if (z0 < 2.2 && length > 0.7 && random() < 0.6) {
+    for (let step = 0; step <= 16; step += 1) {
+      const u = z0 + 0.08 + (length - 0.16) * step / 16;
+      const [x, y] = cityPoint(side * CITY.facade, 1.02, u);
+      cityLife.marquee.push({ x, y, step, box: [x - 3, y - 3, x + 3, y + 3], z: u, side, order });
+    }
   }
 
   const [first, second] = [["#ff5fa8", "#fff1f6"], ["#22c8e0", "#fff1f6"], ["#ffb43d", "#fff1f6"]][Math.floor(random() * 3)];
@@ -1770,10 +1838,66 @@ function paintCityBuilding(context, random, side, z0, z1, h) {
     const [x1, bottom] = cityPoint(side * CITY.facade, 1.2, z);
     const [x2, top] = cityPoint(side * (CITY.facade - 0.13), Math.min(h - 0.2, 1.2 + 0.85 + random() * 0.35), z);
     neonSigns.push({
-      x: Math.min(x1, x2), y: top, width: Math.abs(x2 - x1), height: bottom - top,
+      x: Math.min(x1, x2), y: top, width: Math.abs(x2 - x1), height: bottom - top, z, side, order,
       word: CITY.words[Math.floor(random() * CITY.words.length)],
       color: random() < 0.5 ? SCENE.pink : SCENE.cyan,
       phase: random() * 10000,
+    });
+  }
+}
+
+// What shows of a building's front, towards the viewer: its name in neon along the top,
+// and sometimes a water tank on the roof or a flagpole whose flag waves.
+const HOTEL_NAMES = ["THE PALMS", "CORAL", "OCEAN", "SUNSET", "PELICAN", "NEON", "VELA", "TIDES", "MARLIN", "BREEZE"];
+
+function paintFrontDetails(context, random, side, order, z0, h, innerX, outerX, top) {
+  const left = Math.min(innerX, outerX);
+  const width = Math.abs(outerX - innerX);
+  const unit = cityUnit(z0);
+  if (width > 40) {
+    const name = HOTEL_NAMES[Math.floor(random() * HOTEL_NAMES.length)];
+    const size = Math.min(unit * 0.16, width / (name.length * 0.75));
+    context.save();
+    context.font = `700 ${size}px "Exo 2", sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    const color = random() < 0.5 ? SCENE.pink : SCENE.cyan;
+    context.shadowColor = `rgba(${color}, .9)`;
+    context.shadowBlur = size * 0.5;
+    context.fillStyle = `rgb(${color})`;
+    context.fillText(name, left + width / 2, top + unit * 0.1);
+    context.restore();
+  }
+  if (random() < 0.5) {
+    const tankX = left + width * (0.25 + random() * 0.5);
+    const tankWidth = unit * 0.22;
+    const tankHeight = unit * 0.26;
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(tankX - tankWidth * 0.4, top);
+    context.lineTo(tankX - tankWidth * 0.3, top - tankHeight * 0.4);
+    context.moveTo(tankX + tankWidth * 0.4, top);
+    context.lineTo(tankX + tankWidth * 0.3, top - tankHeight * 0.4);
+    context.stroke();
+    polygon(context, [
+      [tankX - tankWidth / 2, top - tankHeight * 0.4], [tankX + tankWidth / 2, top - tankHeight * 0.4],
+      [tankX + tankWidth / 2, top - tankHeight], [tankX, top - tankHeight * 1.35], [tankX - tankWidth / 2, top - tankHeight],
+    ], "#8a5a7a", SCENE.outline);
+  } else if (random() < 0.6) {
+    const poleX = left + width * (side < 0 ? 0.8 : 0.2);
+    const poleHeight = unit * 0.5;
+    context.strokeStyle = SCENE.outline;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(poleX, top);
+    context.lineTo(poleX, top - poleHeight);
+    context.stroke();
+    const size = unit * 0.22;
+    cityLife.flags.push({
+      x: poleX, y: top - poleHeight, size, z: z0, side, order,
+      box: [poleX, top - poleHeight - size * 0.15, poleX + size * 1.05, top - poleHeight + size * 0.75],
+      color: ["#ff5fa8", "#22c8e0", "#ffb43d"][Math.floor(random() * 3)], phase: random() * 10,
     });
   }
 }
@@ -1825,11 +1949,402 @@ function paintCityLamp(context, side, z) {
   context.drawImage(lampGlow, armX - glow / 2, headY - glow / 2, glow, glow);
 }
 
+// ---------- the city's depth order ----------
+
+function boxOf(points) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+function overlaps(a, b) {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+
+// The outline of a building's facade together with what stands out from it: the hull
+// of the facade and of the same quad set in by the depth of the balconies and awnings,
+// which is the projection of that slab, since a box stays convex in perspective.
+function convexHull(points) {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  }
+  const upper = [];
+  for (const point of sorted.reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+
+function inside(polygonPoints, [x, y]) {
+  let within = false;
+  for (let index = 0, previous = polygonPoints.length - 1; index < polygonPoints.length; previous = index, index += 1) {
+    const [xi, yi] = polygonPoints[index];
+    const [xj, yj] = polygonPoints[previous];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) within = !within;
+  }
+  return within;
+}
+
+// The corners and the middle of a box: what is tested against a building's outline.
+function samplePoints([x0, y0, x1, y1]) {
+  return [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2]];
+}
+
+// Paints a thing that stands z ahead on one side of the street (both sides for a string
+// of lights) and erases what of it is behind a nearer building: the building's front
+// face, and its facade up to the depth of the thing. Done on a scratch canvas the size
+// of the thing, so only its own pixels are touched.
+function paintBehindBuildings(context, item) {
+  const [x0, y0, x1, y1] = item.box.map((value, index) => (index < 2 ? Math.floor(value) - 2 : Math.ceil(value) + 2));
+  const width = Math.max(1, x1 - x0);
+  const height = Math.max(1, y1 - y0);
+  const scratch = document.createElement("canvas");
+  scratch.width = width;
+  scratch.height = height;
+  const scratchContext = scratch.getContext("2d");
+  scratchContext.translate(-x0, -y0);
+  item.draw(scratchContext);
+  scratchContext.globalCompositeOperation = "destination-out";
+  for (const building of cityBuildings) {
+    if (building.z0 >= item.z || (item.side && building.side !== item.side)) continue;
+    polygon(scratchContext, building.front, "#000");
+    polygon(scratchContext, facadeQuad(building.side, building.z0, Math.min(building.z1, item.z), 0, building.h), "#000");
+  }
+  context.drawImage(scratch, x0, y0);
+}
+
+// Whether something drawn every frame would be hidden at that place: by a nearer
+// thing on the sidewalk, or by a nearer building on its side, the facade together with
+// what stands out from it (balconies, awnings, signs). Hidden details are not animated.
+function hiddenInCity(box, z, side = 0, order = -1) {
+  if (cityFront.some((item) => item.occluder && item.z < z && (item.covers || [item.box]).some((cover) => overlaps(cover, box)))) return true;
+  const points = samplePoints(box);
+  return cityBuildings.some((building) => building.z0 < z && (!side || building.side === side)
+    && building.order !== order && (order < 0 || building.order > order)
+    && building.shapes.some((shape) => points.some((point) => inside(shape, point))));
+}
+
+// ---------- the city's sidewalks ----------
+
+function cityUnit(z) {
+  return (sceneHeight - horizonY) / z;
+}
+
+function cafeTable(context, x, y, unit) {
+  const [first, second] = [["#ff5fa8", "#fff1f6"], ["#22c8e0", "#fff1f6"], ["#ffb43d", "#fff1f6"]][Math.abs(Math.floor(x / 7)) % 3];
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = Math.max(1, unit * 0.012);
+  for (const offset of [-0.22, 0.22]) {
+    polygon(context, [[x + unit * offset - unit * 0.06, y], [x + unit * offset - unit * 0.06, y - unit * 0.3], [x + unit * offset + unit * 0.06, y - unit * 0.3], [x + unit * offset + unit * 0.06, y]], null, SCENE.outline);
+    polygon(context, [[x + unit * offset - unit * 0.07, y - unit * 0.17], [x + unit * offset + unit * 0.07, y - unit * 0.17], [x + unit * offset + unit * 0.07, y - unit * 0.2], [x + unit * offset - unit * 0.07, y - unit * 0.2]], "#fff1f6", SCENE.outline);
+  }
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x, y - unit * 0.95);
+  context.stroke();
+  polygon(context, [[x - unit * 0.14, y - unit * 0.28], [x + unit * 0.14, y - unit * 0.28], [x + unit * 0.14, y - unit * 0.32], [x - unit * 0.14, y - unit * 0.32]], "#fff1f6", SCENE.outline);
+  for (let slice = 0; slice < 6; slice += 1) {
+    context.beginPath();
+    context.moveTo(x, y - unit * 1.05);
+    context.arc(x, y - unit * 0.8, unit * 0.36, Math.PI + (Math.PI * slice) / 6, Math.PI + (Math.PI * (slice + 1)) / 6);
+    context.closePath();
+    context.fillStyle = slice % 2 ? second : first;
+    context.fill();
+    context.stroke();
+  }
+}
+
+function planter(context, x, y, unit) {
+  polygon(context, [[x - unit * 0.14, y], [x - unit * 0.17, y - unit * 0.22], [x + unit * 0.17, y - unit * 0.22], [x + unit * 0.14, y]], "#d86a8e", SCENE.outline);
+  context.fillStyle = "#1f5a52";
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = Math.max(1, unit * 0.01);
+  context.beginPath();
+  context.arc(x, y - unit * 0.34, unit * 0.18, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  for (const [dx, dy, color] of [[-0.08, -0.4, "#ff5fa8"], [0.07, -0.44, "#ffd65a"], [0.02, -0.3, "#ff8fd0"], [-0.05, -0.28, "#ffd65a"]]) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x + unit * dx, y + unit * dy, Math.max(1.2, unit * 0.03), 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function bench(context, x, y, unit) {
+  polygon(context, [[x - unit * 0.32, y - unit * 0.2], [x + unit * 0.32, y - unit * 0.2], [x + unit * 0.32, y - unit * 0.25], [x - unit * 0.32, y - unit * 0.25]], "#c8875a", SCENE.outline);
+  polygon(context, [[x - unit * 0.32, y - unit * 0.32], [x + unit * 0.32, y - unit * 0.32], [x + unit * 0.32, y - unit * 0.4], [x - unit * 0.32, y - unit * 0.4]], "#c8875a", SCENE.outline);
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = Math.max(1, unit * 0.02);
+  context.beginPath();
+  for (const leg of [-0.27, 0.27]) {
+    context.moveTo(x + unit * leg, y);
+    context.lineTo(x + unit * leg, y - unit * 0.4);
+  }
+  context.stroke();
+}
+
+function hydrant(context, x, y, unit) {
+  polygon(context, [[x - unit * 0.06, y], [x - unit * 0.06, y - unit * 0.26], [x + unit * 0.06, y - unit * 0.26], [x + unit * 0.06, y]], "#ff4a5c", SCENE.outline);
+  context.fillStyle = "#ff4a5c";
+  context.beginPath();
+  context.arc(x, y - unit * 0.26, unit * 0.06, Math.PI, 0);
+  context.fill();
+  context.stroke();
+  polygon(context, [[x - unit * 0.1, y - unit * 0.17], [x + unit * 0.1, y - unit * 0.17], [x + unit * 0.1, y - unit * 0.13], [x - unit * 0.1, y - unit * 0.13]], "#ff4a5c", SCENE.outline);
+}
+
+function trashCan(context, x, y, unit) {
+  polygon(context, [[x - unit * 0.1, y], [x - unit * 0.12, y - unit * 0.4], [x + unit * 0.12, y - unit * 0.4], [x + unit * 0.1, y]], "#22a8b8", SCENE.outline);
+  polygon(context, [[x - unit * 0.13, y - unit * 0.4], [x + unit * 0.13, y - unit * 0.4], [x + unit * 0.11, y - unit * 0.45], [x - unit * 0.11, y - unit * 0.45]], "#1a7f8c", SCENE.outline);
+}
+
+function newsBox(context, x, y, unit) {
+  polygon(context, [[x - unit * 0.1, y], [x - unit * 0.1, y - unit * 0.42], [x + unit * 0.1, y - unit * 0.42], [x + unit * 0.1, y]], "#5a6ad8", SCENE.outline);
+  polygon(context, [[x - unit * 0.07, y - unit * 0.36], [x + unit * 0.07, y - unit * 0.36], [x + unit * 0.07, y - unit * 0.24], [x - unit * 0.07, y - unit * 0.24]], "#fff1f6", SCENE.outline);
+}
+
+function parkingMeter(context, x, y, unit) {
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = Math.max(1.2, unit * 0.025);
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x, y - unit * 0.5);
+  context.stroke();
+  polygon(context, [[x - unit * 0.06, y - unit * 0.5], [x + unit * 0.06, y - unit * 0.5], [x + unit * 0.06, y - unit * 0.66], [x - unit * 0.06, y - unit * 0.66]], "#b8c0d8", SCENE.outline);
+}
+
+// The size of each prop in units of its depth, for its box.
+const PROP_SIZES = new Map([
+  [cafeTable, [0.42, 1.1]], [planter, [0.2, 0.55]], [bench, [0.36, 0.42]], [hydrant, [0.12, 0.33]],
+  [trashCan, [0.14, 0.47]], [newsBox, [0.12, 0.44]], [parkingMeter, [0.08, 0.68]],
+]);
+
+function lampItem(side, z) {
+  const [x, y] = cityPoint(side * CITY.walk, 0, z);
+  const [, headY] = cityPoint(side * CITY.walk, 1.7, z);
+  const armX = cityPoint(side * (CITY.walk - 0.18), 1.7, z)[0];
+  const glow = (y - headY) * 0.7;
+  return {
+    z, side, occluder: true,
+    box: [Math.min(x, armX) - glow / 2, headY - glow / 2, Math.max(x, armX) + glow / 2, y + 2],
+    covers: [[x - 5, headY - 8, x + 5, y], [Math.min(x, armX) - 12, headY - 12, Math.max(x, armX) + 12, headY + 10]],
+    footprint: [x - 4, y - (y - headY) * 0.4, x + 4, y],
+    draw: (context) => paintCityLamp(context, side, z),
+  };
+}
+
+function palmItem(side, z) {
+  const sprite = palmSprites[side < 0 ? 1 : 0];
+  const [x, y] = cityPoint(side * CITY.walk, 0, z);
+  const height = y - cityPoint(side * CITY.walk, 2.5, z)[1];
+  const width = height * sprite.width / sprite.height;
+  return {
+    z, side, occluder: true,
+    box: [x - width / 2, y - height, x + width / 2, y],
+    covers: [[x - width * 0.07, y - height * 0.7, x + width * 0.13, y], [x - width * 0.45, y - height, x + width * 0.45, y - height * 0.45]],
+    footprint: [x - width * 0.06, y - height * 0.5, x + width * 0.06, y],
+    draw: (context) => context.drawImage(sprite, x - width / 2, y - height, width, height),
+  };
+}
+
+function signItem(sign) {
+  return {
+    z: sign.z, side: sign.side, occluder: true, sign,
+    box: [sign.x - sign.width * 0.6, sign.y - sign.width * 0.6, sign.x + sign.width * 1.6, sign.y + sign.height + sign.width * 0.6],
+    draw: (context) => paintNeonSign(context, sign, false),
+  };
+}
+
+// A pole with a traffic light hanging over the street from an arm, on one corner of
+// the crosswalk; the right one carries the street's name. Which lamp is lit is drawn
+// every frame.
+function trafficLightItem(side, z) {
+  const [x, y] = cityPoint(side * 0.92, 0, z);
+  const unit = cityUnit(z);
+  const top = y - unit * 1.9;
+  const boxX = x - side * unit * 0.45;
+  cityLife.lights.push({ x: boxX, top, unit, z, side });
+  return {
+    z, side, occluder: true,
+    box: [Math.min(x, boxX) - unit * 0.4, top - unit * 0.25, Math.max(x, boxX) + unit * 0.4, y + 2],
+    footprint: [x - unit * 0.05, y - unit * 0.6, x + unit * 0.05, y],
+    draw: (context) => {
+      context.strokeStyle = SCENE.outline;
+      context.lineWidth = Math.max(2, unit * 0.04);
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x, top);
+      context.lineTo(boxX, top);
+      context.stroke();
+      polygon(context, [[boxX - unit * 0.09, top], [boxX + unit * 0.09, top], [boxX + unit * 0.09, top + unit * 0.5], [boxX - unit * 0.09, top + unit * 0.5]], "#2a1a3a", SCENE.outline);
+      ["255, 70, 90", "255, 200, 70", "80, 255, 160"].forEach((color, index) => {
+        context.fillStyle = `rgba(${color}, .2)`;
+        context.beginPath();
+        context.arc(boxX, top + unit * (0.09 + index * 0.16), unit * 0.05, 0, Math.PI * 2);
+        context.fill();
+      });
+      if (side > 0) {
+        const plateX = x - unit * 0.02;
+        const plateY = top + unit * 0.12;
+        polygon(context, [[plateX, plateY], [plateX + unit * 0.42, plateY], [plateX + unit * 0.42, plateY + unit * 0.12], [plateX, plateY + unit * 0.12]], "#1f7a4a", "#fff1f6");
+        context.save();
+        context.font = `700 ${unit * 0.08}px "Exo 2", sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = "#fff1f6";
+        context.fillText("OCEAN DR", plateX + unit * 0.21, plateY + unit * 0.06);
+        context.restore();
+      }
+    },
+  };
+}
+
+// A signpost on the curb: the speed limit, or a one-way arrow.
+function signpostItem(side, z, kind) {
+  const [x, y] = cityPoint(side * 0.9, 0, z);
+  const unit = cityUnit(z);
+  const top = y - unit * 1.1;
+  const plateWidth = kind === "speed" ? unit * 0.26 : unit * 0.42;
+  const plateHeight = kind === "speed" ? unit * 0.32 : unit * 0.14;
+  return {
+    z, side, occluder: true,
+    box: [x - plateWidth / 2 - 2, top - 2, x + plateWidth / 2 + 2, y + 2],
+    footprint: [x - plateWidth / 2, top, x + plateWidth / 2, y],
+    draw: (context) => {
+      context.strokeStyle = SCENE.outline;
+      context.lineWidth = Math.max(1.5, unit * 0.025);
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x, top + plateHeight);
+      context.stroke();
+      context.save();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      if (kind === "speed") {
+        polygon(context, [[x - plateWidth / 2, top], [x + plateWidth / 2, top], [x + plateWidth / 2, top + plateHeight], [x - plateWidth / 2, top + plateHeight]], "#fff6fa", SCENE.outline);
+        context.fillStyle = "#1a0830";
+        context.font = `700 ${unit * 0.045}px "Exo 2", sans-serif`;
+        context.fillText("SPEED", x, top + plateHeight * 0.17);
+        context.fillText("LIMIT", x, top + plateHeight * 0.33);
+        context.font = `700 ${unit * 0.13}px "Exo 2", sans-serif`;
+        context.fillText("25", x, top + plateHeight * 0.68);
+      } else {
+        polygon(context, [[x - plateWidth / 2, top], [x + plateWidth / 2, top], [x + plateWidth / 2, top + plateHeight], [x - plateWidth / 2, top + plateHeight]], "#1a0830", "#fff6fa");
+        const midY = top + plateHeight / 2;
+        polygon(context, [
+          [x - plateWidth * 0.42, midY - plateHeight * 0.14], [x + plateWidth * 0.2, midY - plateHeight * 0.14],
+          [x + plateWidth * 0.2, midY - plateHeight * 0.3], [x + plateWidth * 0.44, midY],
+          [x + plateWidth * 0.2, midY + plateHeight * 0.3], [x + plateWidth * 0.2, midY + plateHeight * 0.14],
+          [x - plateWidth * 0.42, midY + plateHeight * 0.14],
+        ], "#fff6fa");
+        context.fillStyle = "#1a0830";
+        context.font = `700 ${plateHeight * 0.26}px "Exo 2", sans-serif`;
+        context.fillText("ONE WAY", x - plateWidth * 0.08, midY + 1);
+      }
+      context.restore();
+    },
+  };
+}
+
+// Strings of bulbs across the street, hung from the facades. The wire and the bulbs
+// at rest are painted; the twinkle is drawn every frame where nothing hides a bulb.
+function stringItem(z, h, sag) {
+  const points = [];
+  const count = 26;
+  for (let bulb = 0; bulb <= count; bulb += 1) {
+    const along = bulb / count;
+    const x = (along * 2 - 1) * CITY.facade;
+    const [screenX, screenY] = cityPoint(x, h - sag * (1 - Math.pow(along * 2 - 1, 2)), z);
+    points.push({ x: screenX, y: screenY, size: Math.max(1.5, cityUnit(z) * 0.025), phase: bulb * 0.9 + z * 3, color: ["255, 210, 110", "255, 120, 190", "120, 230, 255"][bulb % 3] });
+  }
+  cityLife.strings.push({ z, points });
+  return {
+    z, side: 0, occluder: false,
+    box: boxOf(points.map(({ x, y }) => [x, y])).map((value, index) => value + (index < 2 ? -6 : 6)),
+    draw: (context) => {
+      context.strokeStyle = "rgba(20, 6, 36, .7)";
+      context.lineWidth = 1;
+      context.beginPath();
+      points.forEach(({ x, y }, index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+      context.stroke();
+      for (const point of points) {
+        context.fillStyle = `rgba(${point.color}, .55)`;
+        context.beginPath();
+        context.arc(point.x, point.y, point.size, 0, Math.PI * 2);
+        context.fill();
+      }
+    },
+  };
+}
+
+// Rain left puddles on the asphalt; the neon in them is drawn shimmering each frame.
+function paintPuddles(context) {
+  const random = seeded(1357);
+  for (let puddle = 0; puddle < 5; puddle += 1) {
+    const z = 1.02 + random() * 1.6;
+    if (z > 1.65 && z < 2.1) continue;
+    const [x, y] = cityPoint((random() * 2 - 1) * 0.6, 0, z);
+    const width = cityUnit(z) * (0.25 + random() * 0.3);
+    context.fillStyle = "rgba(60, 40, 110, .55)";
+    context.beginPath();
+    context.ellipse(x, y, width, width * 0.16, 0, 0, Math.PI * 2);
+    context.fill();
+    cityLife.puddles.push({ x, y, width, z, box: [x - width, y - width * 0.2, x + width, y + width * 0.2], phase: random() * 10 });
+  }
+}
+
+// Everything on the sidewalks, sorted far to near and painted in that order, each with
+// what is behind a nearer building cut away. Lamps and palms take turns along the curb,
+// the traffic lights stand at the crosswalk, two signposts by the curb, and props fill
+// the gaps where they touch nothing already placed.
+function paintSidewalks(context) {
+  cityFront = neonSigns.map(signItem);
+  for (let index = 0; index < 8; index += 1) {
+    const z = CITY.end - 0.35 - index * 0.45;
+    if (z < 0.7) break;
+    for (const side of [-1, 1]) cityFront.push(index % 2 ? lampItem(side, z) : palmItem(side, z));
+  }
+  cityFront.push(trafficLightItem(1, CITY.crossing + 0.32), trafficLightItem(-1, CITY.crossing + 0.32));
+  cityFront.push(signpostItem(-1, 1.55, "speed"), signpostItem(1, 1.5, "oneway"));
+  for (const [z, h, sag] of [[1.25, 2.5, 0.25], [1.75, 2.85, 0.25], [2.4, 3.2, 0.22]]) cityFront.push(stringItem(z, h, sag));
+
+  const random = seeded(2468);
+  for (const side of [-1, 1]) {
+    for (let z = 3.2; z > 0.95; z -= 0.2 + random() * 0.15) {
+      const shopSide = random() < 0.55;
+      const kind = shopSide
+        ? [cafeTable, cafeTable, planter, bench][Math.floor(random() * 4)]
+        : [hydrant, trashCan, newsBox, parkingMeter][Math.floor(random() * 4)];
+      const [x, y] = cityPoint(side * (shopSide ? 1.3 : 0.86), 0, z);
+      const unit = cityUnit(z) * 0.62;
+      const [width, height] = PROP_SIZES.get(kind);
+      const box = [x - unit * width - 2, y - unit * height - 2, x + unit * width + 2, y + 2];
+      const blocked = cityFront.some((item) => item.footprint && overlaps(item.footprint, box));
+      if (blocked) continue;
+      cityFront.push({ z, side, occluder: true, prop: true, box, footprint: box, draw: (target) => kind(target, x, y, unit) });
+    }
+  }
+
+  cityFront.sort((a, b) => b.z - a.z);
+  for (const item of cityFront) paintBehindBuildings(context, item);
+}
+
 function paintCity(context) {
   neonSigns = [];
+  cityBuildings = [];
+  cityFront = [];
+  cityLife = { windows: [], flags: [], openSigns: [], marquee: [], strings: [], puddles: [], lights: [] };
   paintBeach(context);
   paintStreet(context);
+  paintPuddles(context);
   const random = seeded(1986);
+  let order = 0;
   for (const side of [-1, 1]) {
     const blocks = [];
     let z = CITY.near;
@@ -1838,31 +2353,125 @@ function paintCity(context) {
       blocks.push([z, Math.min(CITY.end - 0.2, z + length), 2.2 + random() * 2.6]);
       z += length;
     }
-    for (const [z0, z1, h] of blocks.reverse()) paintCityBuilding(context, random, side, z0, z1, h);
-  }
-  for (const sign of neonSigns) paintNeonSign(context, sign, false);
-
-  for (let index = 0; index < 8; index += 1) {
-    const z = CITY.end - 0.35 - index * 0.45;
-    if (z < 0.7) break;
-    for (const side of [-1, 1]) {
-      if (index % 2) {
-        paintCityLamp(context, side, z);
-      } else {
-        const sprite = palmSprites[side < 0 ? 1 : 0];
-        const [x, y] = cityPoint(side * CITY.walk, 0, z);
-        const height = (y - cityPoint(side * CITY.walk, 2.5, z)[1]);
-        const width = height * sprite.width / sprite.height;
-        context.drawImage(sprite, x - width / 2, y - height, width, height);
-      }
+    for (const [z0, z1, h] of blocks.reverse()) {
+      paintCityBuilding(context, random, side, order, z0, z1, h);
+      order += 1;
     }
+  }
+  paintSidewalks(context);
+
+  const shown = (item) => !hiddenInCity(item.box, item.z, item.side, item.order);
+  cityLife.windows = cityLife.windows.filter(shown);
+  cityLife.openSigns = cityLife.openSigns.filter(shown);
+  cityLife.marquee = cityLife.marquee.filter(shown);
+  cityLife.flags = cityLife.flags.filter(shown);
+  cityLife.puddles = cityLife.puddles.filter((puddle) => !hiddenInCity(puddle.box, puddle.z));
+  cityLife.lights = cityLife.lights.filter((light) => !hiddenInCity(
+    [light.x - light.unit * 0.1, light.top, light.x + light.unit * 0.1, light.top + light.unit * 0.5], light.z - 0.01, light.side));
+  for (const string of cityLife.strings) {
+    string.points = string.points.filter((point) => !hiddenInCity([point.x - point.size, point.y - point.size, point.x + point.size, point.y + point.size], string.z));
+  }
+  cityLife.signs = neonSigns.filter((sign) => !hiddenInCity([sign.x, sign.y, sign.x + sign.width, sign.y + sign.height], sign.z - 0.001, sign.side, sign.order));
+}
+
+function drawCityLife(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+
+  for (const window of cityLife.windows) {
+    const cycle = (time + window.phase) % window.period;
+    if (REDUCED_MOTION || cycle > window.period * 0.35) continue;
+    sceneContext.beginPath();
+    window.quad.forEach(([x, y], index) => (index ? sceneContext.lineTo(x, y) : sceneContext.moveTo(x, y)));
+    sceneContext.closePath();
+    sceneContext.fillStyle = "rgba(255, 224, 138, .9)";
+    sceneContext.fill();
+  }
+
+  for (const sign of cityLife.openSigns) {
+    if (!REDUCED_MOTION && Math.floor((time + sign.phase) / 700) % 4 === 3) continue;
+    const [x0, y0, x1, y1] = sign.box;
+    const size = Math.min(y1 - y0, (x1 - x0) / 2.6);
+    if (size < 5) continue;
+    sceneContext.save();
+    sceneContext.font = `700 ${size}px "Exo 2", sans-serif`;
+    sceneContext.textAlign = "center";
+    sceneContext.textBaseline = "middle";
+    sceneContext.shadowColor = "rgba(255, 63, 164, .9)";
+    sceneContext.shadowBlur = size * 0.6;
+    sceneContext.fillStyle = "#ff7ac0";
+    sceneContext.fillText("OPEN", (x0 + x1) / 2, (y0 + y1) / 2);
+    sceneContext.restore();
+  }
+
+  const lead = Math.floor(seconds * 8);
+  for (const bulb of cityLife.marquee) {
+    const on = (bulb.step + lead) % 3 === 0;
+    sceneContext.fillStyle = on ? "#fff3b0" : "rgba(255, 200, 120, .35)";
+    sceneContext.beginPath();
+    sceneContext.arc(bulb.x, bulb.y, on ? 3 : 2.2, 0, Math.PI * 2);
+    sceneContext.fill();
+  }
+
+  for (const string of cityLife.strings) {
+    for (const point of string.points) {
+      const glow = 0.5 + 0.5 * Math.sin(seconds * 2.2 + point.phase);
+      sceneContext.fillStyle = `rgba(${point.color}, ${glow})`;
+      sceneContext.beginPath();
+      sceneContext.arc(point.x, point.y, point.size, 0, Math.PI * 2);
+      sceneContext.fill();
+    }
+  }
+
+  for (const flag of cityLife.flags) {
+    sceneContext.fillStyle = flag.color;
+    sceneContext.beginPath();
+    sceneContext.moveTo(flag.x, flag.y);
+    for (let step = 1; step <= 6; step += 1) {
+      const along = step / 6;
+      sceneContext.lineTo(flag.x + flag.size * along, flag.y + Math.sin(seconds * 4 + flag.phase - along * 3) * flag.size * 0.08 * along);
+    }
+    for (let step = 6; step >= 0; step -= 1) {
+      const along = step / 6;
+      sceneContext.lineTo(flag.x + flag.size * along, flag.y + flag.size * 0.55 + Math.sin(seconds * 4 + flag.phase - along * 3) * flag.size * 0.08 * along);
+    }
+    sceneContext.closePath();
+    sceneContext.fill();
+  }
+
+  for (const puddle of cityLife.puddles) {
+    for (let line = 0; line < 3; line += 1) {
+      const shimmer = 0.3 + 0.4 * Math.abs(Math.sin(seconds * 1.8 + puddle.phase + line));
+      sceneContext.strokeStyle = line === 1 ? `rgba(120, 230, 255, ${shimmer})` : `rgba(255, 110, 190, ${shimmer})`;
+      sceneContext.lineWidth = 1.5;
+      sceneContext.beginPath();
+      const offset = Math.sin(seconds * 1.2 + puddle.phase + line) * puddle.width * 0.15;
+      sceneContext.moveTo(puddle.x - puddle.width * 0.5 + offset, puddle.y - puddle.width * 0.06 + line * puddle.width * 0.05);
+      sceneContext.lineTo(puddle.x + puddle.width * 0.3 + offset, puddle.y - puddle.width * 0.06 + line * puddle.width * 0.05);
+      sceneContext.stroke();
+    }
+  }
+
+  const cycle = REDUCED_MOTION ? 0 : seconds % 14;
+  const lit = cycle < 6 ? 2 : cycle < 7.5 ? 1 : 0;
+  for (const { x, top, unit } of cityLife.lights) {
+    ["255, 70, 90", "255, 200, 70", "80, 255, 160"].forEach((color, index) => {
+      if (index !== lit) return;
+      const y = top + unit * (0.09 + index * 0.16);
+      sceneContext.fillStyle = `rgb(${color})`;
+      sceneContext.beginPath();
+      sceneContext.arc(x, y, unit * 0.05, 0, Math.PI * 2);
+      sceneContext.fill();
+      const glow = unit * 0.3;
+      sceneContext.drawImage(index === 0 ? tailGlow : lampGlow, x - glow / 2, y - glow / 2, glow, glow);
+    });
   }
 }
 
-// Each sign now and then flickers off for a moment, like a tube about to go.
+// A sign now and then flickers off for a moment, like a tube about to go; only signs
+// nothing nearer covers, so the flicker never shows through what stands in front.
 function drawNeonFlicker(time) {
   if (REDUCED_MOTION) return;
-  for (const sign of neonSigns) {
+  for (const sign of cityLife.signs || []) {
     const cycle = (time + sign.phase) % 9000;
     if (cycle > 160 && !(cycle > 300 && cycle < 380)) continue;
     paintNeonSign(sceneContext, sign, true);
@@ -1880,6 +2489,7 @@ function drawCity(time) {
   drawVessels(time);
   sceneContext.drawImage(cityLayer.canvas, 0, 0);
   drawNeonFlicker(time);
+  drawCityLife(time);
 }
 
 function ensureCity() {
