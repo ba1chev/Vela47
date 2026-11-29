@@ -1,6 +1,6 @@
 # ci_role
 
-The permissions of the role GitHub Actions assumes through OpenID Connect. The identity provider and the role itself were created by hand; their trust policy is in `docs/open_id_connect.md`. This module attaches the policy of what the workflows do, and creates the permissions boundary every role of an AWS environment carries.
+The permissions of the role GitHub Actions assumes through OpenID Connect. The identity provider and the role itself were created by hand; their trust policy is in `docs/operations/open_id_connect.md`. This module attaches the policy of what the workflows do, and creates the permissions boundary every role of an AWS environment carries.
 
 - State: read and write only under the prefixes of the AWS environments, never `shared/`.
 - Artifacts: read and write releases and deployment records, never delete.

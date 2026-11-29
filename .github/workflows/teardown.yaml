@@ -1,5 +1,5 @@
 # Tears down one AWS environment completely: the server, the database and the network, in the reverse order of a
-# deployment (docs/deployment_order.md). Started by hand only, by the owner of the repository, from main, after typing
+# deployment (docs/operations/deployment_order.md). Started by hand only, by the owner of the repository, from main, after typing
 # the name of the environment a second time; staging and prod also wait for the approval of their GitHub environment.
 # It runs the Terraform of the release the environment runs, so it matches the state. The shared roots stay.
 #   gh workflow run teardown.yaml -f environment=dev -f confirm=dev

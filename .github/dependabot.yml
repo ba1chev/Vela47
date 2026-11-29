@@ -1,4 +1,4 @@
-# Dependency updates, one pull request per ecosystem a week (see docs/dependency_management.md).
+# Dependency updates, one pull request per ecosystem a week (see docs/operations/dependency_management.md).
 # A pull request that changes what runs on AWS needs a new version in deploy/release.yaml, so an update is merged
 # only after that commit is added to it, and goes out as a patch release like any other change.
 version: 2

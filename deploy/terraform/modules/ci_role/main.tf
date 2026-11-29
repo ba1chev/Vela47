@@ -1,4 +1,4 @@
-# The role GitHub Actions assumes through OpenID Connect already exists (see docs/open_id_connect.md); this module only
+# The role GitHub Actions assumes through OpenID Connect already exists (see docs/operations/open_id_connect.md); this module only
 # gives it its permissions and defines the boundary every role the pipeline creates must carry
 data "aws_caller_identity" "current" {}
 
