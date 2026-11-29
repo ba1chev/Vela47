@@ -1,46 +1,110 @@
-/* Design tokens, the page, the particle backdrop and the three-column layout. */
+/* Fonts, design tokens, the page, the synthwave backdrop and the layout. */
+
+/* Vendored under static/vendor/fonts (SIL Open Font License, texts beside them), so the
+   page needs nothing from outside. Exo 2 and JetBrains Mono carry Cyrillic, since the
+   conversations often do; Monoton only ever sets the name. */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/static/vendor/fonts/exo2-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/static/vendor/fonts/exo2-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/static/vendor/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/static/vendor/fonts/jetbrains-mono-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "Monoton";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/static/vendor/fonts/monoton-latin.woff2") format("woff2");
+}
 
 :root {
-  --bg: #141d33;
-  /* Panels are nearly opaque, so text stays legible over the particle field without a
+  --bg: #12052a;
+  /* Panels are nearly opaque, so text stays legible over the moving grid without a
      backdrop blur: a blur over a canvas that changes every frame is redone by the GPU
      on every frame, across most of the screen. */
-  --panel: rgba(30, 42, 72, .9);
-  --panel-2: rgba(46, 61, 99, .42);
+  --panel: rgba(24, 8, 48, .94);
+  --panel-2: rgba(var(--raised-rgb), .34);
   /* Whatever floats over other content (menus, drawers) is fully opaque, so nothing
      underneath reads through it. */
-  --panel-solid: #1d2846;
-  --border: rgba(133, 158, 214, .18);
-  --border-strong: rgba(133, 158, 214, .34);
-  --text: #eff3fd;
-  --muted: #b4c2de;
-  --faint: #8495b8;
+  --panel-solid: #1a0836;
+  --border: rgba(var(--line-rgb), .16);
+  --border-strong: rgba(var(--line-rgb), .32);
+  --text: #fff3fb;
+  --muted: #dcc0ea;
+  --faint: #a687c0;
 
-  /* Three accents rather than one: a single hue is what made the earlier palette
-     read as flat. Blue leads, violet and teal carry gradients and secondary state. */
-  --accent: #5b8cff;
-  --accent-2: #a46bff;
-  --accent-3: #2fd4c8;
-  --accent-soft: rgba(91, 140, 255, .16);
-  --user-bg: rgba(91, 140, 255, .2);
+  /* Neon pink leads; violet and cyan carry the gradients and secondary state, and the
+     sunset colours are kept for the sun, the brand and work in progress. */
+  --accent: #ff3fa4;
+  --accent-2: #a34dff;
+  --accent-3: #22e4f0;
+  --sun: #ffd23f;
+  --sunset: #ff8a3d;
+  --accent-soft: rgba(var(--accent-rgb), .15);
+  --user-bg: linear-gradient(135deg, rgba(var(--accent-rgb), .26), rgba(var(--accent-2-rgb), .24));
 
-  --ok: #3ddc97;
-  --err: #ff7f8a;
-  --warn: #ff9f5a;
+  /* The same colours as channels, for the translucent shades built from them. */
+  --accent-rgb: 255, 63, 164;
+  --accent-2-rgb: 163, 77, 255;
+  --accent-3-rgb: 34, 228, 240;
+  --line-rgb: 236, 160, 255;
+  --raised-rgb: 64, 24, 108;
+  --deep-rgb: 12, 3, 28;
+  --shade-rgb: 6, 1, 16;
+  --err-rgb: 255, 92, 122;
+
+  --ok: #3dffb5;
+  --err: rgb(var(--err-rgb));
+  --warn: #ffab4c;
 
   /* One hue per subagent type, so the trace carries colour that means something
      instead of colour applied for decoration. */
-  --agent-research: #2fd4c8;
-  --agent-code: #a46bff;
-  --agent-test: #ffc24b;
-  --agent-review: #ff7eb6;
+  --agent-research: #22e4f0;
+  --agent-code: #a34dff;
+  --agent-test: #ffd23f;
+  --agent-review: #ff7ec8;
 
-  --shadow: 0 2px 6px rgba(5, 10, 24, .3), 0 18px 50px rgba(5, 10, 24, .35);
-  --shadow-sm: 0 1px 3px rgba(5, 10, 24, .3);
+  --glow: 0 0 18px rgba(var(--accent-rgb), .45);
+  --glow-cyan: 0 0 18px rgba(var(--accent-3-rgb), .4);
+  --shadow: 0 2px 6px rgba(var(--shade-rgb), .4), 0 22px 60px rgba(var(--shade-rgb), .55);
+  --shadow-sm: 0 1px 3px rgba(var(--shade-rgb), .4);
 
   --radius: 16px;
-  --radius-sm: 11px;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --radius-sm: 10px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --sans: "Exo 2", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --neon: "Monoton", var(--sans);
 }
 
 * { box-sizing: border-box; }
@@ -50,40 +114,65 @@
    placeholder over a list that has items. */
 [hidden] { display: none !important; }
 
+::selection { background: rgba(var(--accent-rgb), .45); color: #fff; }
+
 body {
   margin: 0;
   color: var(--text);
-  font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.6 var(--sans);
   -webkit-font-smoothing: antialiased;
-  /* Coloured light washes behind everything. Layered on body rather than as
-     pseudo-elements so they can never land between the canvas and the panels.
-     Deliberately static: animating background-position here shifted each gradient
-     off its tile and exposed the repeat seam as a slow-breathing rectangle. */
-  background:
-    radial-gradient(680px circle at 12% 18%, rgba(91, 140, 255, .22), transparent 62%),
-    radial-gradient(760px circle at 88% 82%, rgba(164, 107, 255, .2), transparent 62%),
-    radial-gradient(560px circle at 72% 12%, rgba(47, 212, 200, .12), transparent 60%),
-    var(--bg);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
+  background: var(--bg);
 }
 
-#particles-js {
+/* Thin neon scrollbars, so a long list does not break the look with a grey bar. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), .35) transparent;
+}
+
+#scene {
   position: fixed;
   inset: 0;
   z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-#particles-js canvas { display: block; }
+/* Between the scene and the panels: faint scanlines, as on an old screen, and a soft
+   vignette that darkens the edges so the panels read as lit. Both are static. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(var(--shade-rgb), .16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(var(--shade-rgb), .5) 100%);
+}
 
+/* The sidebar, the chat and the trace, edge to edge. The trace is a column that opens
+   to the right of the chat on wide screens and takes no room while it is closed; its
+   gap is its own margin, so a closed trace leaves no gap behind. */
 .app {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr) 320px;
-  width: min(1440px, 100% - 64px);
-  margin-inline: auto;
+  grid-template-columns: 248px minmax(0, 1fr) 0px;
+  column-gap: 18px;
+  width: min(1320px, 100%);
   height: 100dvh;
-  gap: 18px;
-  padding-block: 40px;
+  margin-inline: auto;
+  padding: clamp(14px, 4vh, 40px) clamp(14px, 3vw, 40px);
+  transition: grid-template-columns .4s var(--ease), width .4s var(--ease);
 }
+
+/* An open trace adds its column to the frame instead of squeezing the chat. */
+.app[data-trace="open"] {
+  grid-template-columns: 248px minmax(0, 1fr) 360px;
+  width: min(1700px, 100%);
+}
+
+.app > .trace { margin-left: -18px; }
+.app[data-trace="open"] > .trace { margin-left: 0; }

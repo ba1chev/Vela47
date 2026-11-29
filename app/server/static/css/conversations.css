@@ -17,7 +17,7 @@
   animation: slide .26s cubic-bezier(.2, .8, .2, 1);
 }
 
-.session-item:hover { background: rgba(133, 158, 214, .08); }
+.session-item:hover { background: rgba(var(--line-rgb), .08); }
 
 /* Keyboard focus on a conversation outlines the whole row in the accent, instead of
    the browser's ring around the title alone. */
@@ -90,7 +90,7 @@
 .session-delete[data-confirm="1"],
 .knowledge-delete[data-confirm="1"] {
   color: var(--err);
-  background: rgba(255, 127, 138, .12);
+  background: rgba(var(--err-rgb), .12);
 }
 
 /* Renaming swaps the title for a field of the same size, so the row does not jump. */
@@ -109,7 +109,7 @@
   padding: 0 9px;
   border: 1px solid var(--accent);
   border-radius: 8px;
-  background: rgba(16, 24, 44, .5);
+  background: rgba(var(--deep-rgb), .5);
   color: inherit;
   font: inherit;
   font-size: 13.5px;

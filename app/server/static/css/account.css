@@ -10,7 +10,7 @@
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid var(--border);
-  background: rgba(133, 158, 214, .1);
+  background: rgba(var(--line-rgb), .1);
   color: var(--muted);
   font: 600 11px/1 var(--mono);
   letter-spacing: .03em;
@@ -33,18 +33,19 @@
 /* The role, not the person, colours the pill: what this session may do is the thing
    worth seeing at a glance. */
 .identity[data-role="admin"] {
-  color: #dcc8ff;
-  border-color: rgba(164, 107, 255, .5);
-  background: rgba(164, 107, 255, .16);
+  color: #e6ccff;
+  border-color: rgba(var(--accent-2-rgb), .5);
+  background: rgba(var(--accent-2-rgb), .16);
 }
 
 .identity[data-role="user"] {
   color: var(--text);
-  border-color: rgba(91, 140, 255, .45);
+  border-color: rgba(var(--accent-rgb), .45);
   background: var(--accent-soft);
 }
 
-.identity:hover { border-color: var(--border-strong); }
+.identity:hover,
+.identity[aria-expanded="true"] { border-color: var(--accent); box-shadow: var(--glow); }
 
 .account-menu {
   position: absolute;
@@ -57,10 +58,29 @@
   gap: 2px;
   padding: 8px;
   background: var(--panel-solid);
-  border: 1px solid var(--border-strong);
+  border: 1px solid rgba(var(--accent-rgb), .4);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
-  animation: rise .18s cubic-bezier(.2, .8, .2, 1);
+  box-shadow: var(--shadow), 0 0 28px -6px rgba(var(--accent-rgb), .5);
+  transform-origin: top right;
+  animation: menu-in .24s var(--ease);
+}
+
+/* The menu unfolds from the pill that opened it, and its rows follow one after another. */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-8px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+
+.account-menu > * { animation: menu-row .3s var(--ease) both; }
+.account-menu > :nth-child(2) { animation-delay: .03s; }
+.account-menu > :nth-child(3) { animation-delay: .06s; }
+.account-menu > :nth-child(4) { animation-delay: .09s; }
+.account-menu > :nth-child(5) { animation-delay: .12s; }
+.account-menu > :nth-child(6) { animation-delay: .15s; }
+
+@keyframes menu-row {
+  from { opacity: 0; transform: translateX(8px); }
+  to   { opacity: 1; transform: none; }
 }
 
 .account-who {
@@ -103,12 +123,17 @@
   font-size: 13.5px;
   text-align: left;
   cursor: pointer;
-  transition: background .15s, color .15s;
+  transition: background .15s, color .15s, box-shadow .15s, padding .15s;
 }
 
 .menu-item:hover,
-.menu-item:focus-visible { outline: none; background: var(--accent-soft); }
+.menu-item:focus-visible {
+  outline: none;
+  padding-left: 14px;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), .2), transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
 
 .menu-item.danger { color: var(--err); }
 .menu-item.danger:hover,
-.menu-item.danger:focus-visible { background: rgba(255, 127, 138, .12); }
+.menu-item.danger:focus-visible { background: rgba(var(--err-rgb), .12); }

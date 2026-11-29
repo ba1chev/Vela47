@@ -132,7 +132,7 @@ async function copyText(button, text) {
 function showAnswerTrace(wrap) {
   renderTrace(wrap.trace || []);
   wrap.dataset.traced = "1";
-  if (window.matchMedia("(max-width: 880px)").matches) openDrawer("trace");
+  revealTrace();
 }
 
 // Something went wrong or the run was stopped: said in the chat, where the caller adds
@@ -174,7 +174,10 @@ function renderSources(wrap, sources) {
   const summary = makeElement("summary", "sources-summary");
   const titles = [...new Set(sources.map((source) => source.title))];
   const shown = titles.slice(0, 2).join(", ") + (titles.length > 2 ? ` +${titles.length - 2}` : "");
-  summary.textContent = `${sources.length} ${sources.length === 1 ? "source" : "sources"} · ${shown}`;
+  const label = makeElement("span", "sources-label");
+  label.textContent = `${sources.length} ${sources.length === 1 ? "source" : "sources"} · ${shown}`;
+  summary.title = label.textContent;
+  summary.append(label);
   box.append(summary);
 
   for (const source of sources) {

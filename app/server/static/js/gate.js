@@ -9,6 +9,7 @@ function showGate(message) {
   currentSessionId = null;
   knowledge = { documents: [], usage: null };
   closeLinkForm();
+  showDriveScene();
   appEl.hidden = true;
   gateEl.hidden = false;
   gateErrorEl.textContent = message || "";
@@ -19,8 +20,17 @@ function showGate(message) {
   gateNameEl.focus();
 }
 
-async function enterApp(identity) {
+// Signing in drives to the city behind the gate before the app appears there; a
+// session that was already open goes straight to the city.
+async function enterApp(identity, arriving = false) {
   me = identity;
+  if (arriving) {
+    gateEl.dataset.leaving = "1";
+    await travelToCity();
+    delete gateEl.dataset.leaving;
+  } else {
+    showCityScene();
+  }
   gateEl.hidden = true;
   appEl.hidden = false;
   renderIdentity();
@@ -35,7 +45,7 @@ async function signInWith(path, body) {
 
   const result = await api(path, { method: "POST", body });
   if (result.ok) {
-    await enterApp(result.data);
+    await enterApp(result.data, true);
     return;
   }
 

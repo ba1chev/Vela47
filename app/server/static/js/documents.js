@@ -309,7 +309,7 @@ async function showDocumentTrace(doc) {
     return;
   }
   renderTrace(result.data.trace);
-  if (window.matchMedia("(max-width: 880px)").matches) openDrawer("trace");
+  revealTrace();
 }
 
 async function deleteDocument(button, id) {

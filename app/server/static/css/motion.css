@@ -7,12 +7,13 @@
   .status[data-state="running"],
   .brand-dot::after, .orb span, .orb::after,
   .thinking i, .msg, .ev, .ev[data-live="1"] > .ev-head .dot,
-  .answer, .jump, .scrim, .source[data-flash="1"], .trace-toggle[data-live="1"]::after {
+  .answer, .jump, .scrim, .source[data-flash="1"], .trace-toggle[data-live="1"]::after,
+  .chat-head h1, .gate-head h1, .account-menu > *, .gate[data-leaving="1"] .gate-card {
     animation: none;
   }
   .thinking i { opacity: .7; }
   .orb span { opacity: .3; }
-  .sessions, .trace, .usage-fill { transition: none; }
+  .sessions, .trace, .usage-fill, .menu-item { transition: none; }
   .app, .sessions-rail, .sessions-head h2, #new-chat, .sessions-body, .knowledge {
     transition: none !important;
   }

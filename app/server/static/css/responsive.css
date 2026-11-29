@@ -1,14 +1,65 @@
-/* Narrower screens: the conversations become a drawer, then the trace does too. */
+/* The trace opens beside the chat on wide screens; on narrower ones the conversations
+   and the trace become drawers. */
 
-.drawer-toggle,
-.trace-toggle { display: none; }
+.drawer-toggle { display: none; }
+
+.trace-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted);
+  transition: color .15s, border-color .15s, background .15s, box-shadow .15s;
+}
+
+.trace-toggle:hover,
+.trace-toggle[aria-expanded="true"] {
+  color: var(--accent-3);
+  border-color: rgba(var(--accent-3-rgb), .5);
+  background: rgba(var(--accent-3-rgb), .1);
+  box-shadow: var(--glow-cyan);
+}
+
+/* A run in progress shows on the button, since the trace may be out of sight. */
+.trace-toggle[data-live="1"]::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  animation: glow 1.3s ease-in-out infinite;
+}
+
+/* The trace keeps its open width while its column grows, so its rows do not rewrap
+   mid-slide; the column's clip reveals it from the left edge. */
+.trace > .trace-head,
+.trace > .trace-body { min-width: 358px; }
+
+.trace {
+  transition: opacity .3s ease, transform .4s var(--ease);
+}
+
+.app:not([data-trace="open"]) > .trace {
+  opacity: 0;
+  transform: translateX(24px);
+  visibility: hidden;
+  transition: opacity .18s ease, transform .3s ease, visibility 0s .3s;
+}
 
 /* Behind an open drawer: dims the chat and closes the drawer when clicked. */
 .scrim {
   position: fixed;
   inset: 0;
   z-index: 15;
-  background: rgba(8, 12, 26, .6);
+  background: rgba(var(--shade-rgb), .6);
   animation: fade .2s ease-out;
 }
 
@@ -17,10 +68,15 @@
   to   { opacity: 1; }
 }
 
-/* ---------- medium: conversations become a drawer ---------- */
+/* ---------- medium: both side panels become drawers ---------- */
 
 @media (max-width: 1100px) {
-  .app { grid-template-columns: minmax(0, 1fr) 300px; }
+  .app,
+  .app[data-trace="open"] {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+    padding: 12px;
+  }
 
   .drawer-toggle {
     display: grid;
@@ -32,76 +88,56 @@
   .sessions {
     position: fixed;
     z-index: 20;
-    top: 14px;
-    bottom: 14px;
-    left: 14px;
-    width: min(300px, calc(100vw - 28px));
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: min(300px, calc(100vw - 24px));
     background: var(--panel-solid);
-    transform: translateX(calc(-100% - 28px));
-    transition: transform .26s cubic-bezier(.2, .8, .2, 1);
+    transform: translateX(calc(-100% - 24px));
+    transition: transform .3s var(--ease);
     animation: none;
   }
 
   .app[data-drawer="sessions"] .sessions { transform: none; }
-}
 
-/* ---------- narrow: the trace becomes a drawer from the right ---------- */
-
-@media (max-width: 880px) {
-  .app {
-    grid-template-columns: 1fr;
-    width: min(1180px, 100% - 24px);
-    padding-block: 12px;
-    gap: 12px;
-  }
-
-  .chat-head { padding: 12px 14px; gap: 10px; }
-  .messages { padding: 18px 14px; }
-  .composer { padding: 10px 12px 12px; }
-  .composer-hint { display: none; }
-  .msg, .answer { max-width: 100%; }
-
-  .trace-toggle {
-    position: relative;
-    display: grid;
-    place-items: center;
-    padding: 6px;
-    margin-right: -6px;
-  }
-
-  /* A run in progress shows on the button, since the trace itself is out of sight. */
-  .trace-toggle[data-live="1"]::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent-3);
-    animation: glow 1.3s ease-in-out infinite;
-  }
-
-  .trace {
+  .app > .trace,
+  .app:not([data-trace="open"]) > .trace {
     position: fixed;
     z-index: 20;
     top: 12px;
     bottom: 12px;
     right: 12px;
-    width: min(360px, calc(100vw - 24px));
+    width: min(400px, calc(100vw - 24px));
+    margin: 0;
     background: var(--panel-solid);
+    opacity: 1;
+    visibility: visible;
     transform: translateX(calc(100% + 24px));
-    transition: transform .26s cubic-bezier(.2, .8, .2, 1);
+    transition: transform .3s var(--ease);
     animation: none;
   }
 
-  .app[data-drawer="trace"] .trace { transform: none; }
+  .trace > .trace-head,
+  .trace > .trace-body { min-width: 0; }
 
+  .app[data-drawer="trace"] > .trace { transform: none; }
+}
+
+/* ---------- narrow: a phone ---------- */
+
+@media (max-width: 880px) {
+  .chat-head { padding: 12px 14px; gap: 10px; }
+  .messages { padding: 18px 14px; }
+  .composer { padding: 10px 12px 12px; }
+  .composer-hint { display: none; }
+  .msg, .answer { max-width: 100%; }
   .identity { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 }
 
 @media (max-width: 480px) {
-  .chat-head h1 { font-size: 14px; }
+  .app, .app[data-trace="open"] { padding: 0; }
+  .chat { border-radius: 0; border-inline: none; }
+  .chat-head h1 { font-size: 18px; }
   .status { display: none; }
   .identity { max-width: 110px; }
 }

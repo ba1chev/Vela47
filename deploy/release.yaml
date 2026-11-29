@@ -4,7 +4,7 @@
 # the kind of change it carries (see docs/operations/change_management.md):
 #   infrastructure: none | additive | breaking
 #   database:       none | expand | contract
-version: 2.4.0
+version: 2.5.0
 infrastructure: none
 database: none
-summary: Fuse dense and BM25 retrieval by relative score, and show the reranker whole passages under their document and section
+summary: Restyle the UI as synthwave, with a neon palette, vendored fonts, a canvas drive and city scene and a trace column beside the chat

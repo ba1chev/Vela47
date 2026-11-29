@@ -7,7 +7,7 @@
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(16, 24, 44, .5);
+  background: rgba(var(--deep-rgb), .5);
 }
 
 /* The legend names the group for screen readers; the two options speak for themselves. */
@@ -47,11 +47,11 @@
 
 .agent-switch input:checked + span {
   color: #fff;
-  background: linear-gradient(135deg, rgba(91, 140, 255, .55), rgba(164, 107, 255, .55));
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .55), rgba(var(--accent-2-rgb), .55));
 }
 
 .agent-switch input[value="rag"]:checked + span {
-  background: linear-gradient(135deg, rgba(47, 212, 200, .45), rgba(91, 140, 255, .5));
+  background: linear-gradient(135deg, rgba(var(--accent-3-rgb), .45), rgba(var(--accent-rgb), .5));
 }
 
 .agent-switch input:focus-visible + span {

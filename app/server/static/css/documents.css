@@ -32,7 +32,7 @@
   padding: 8px 11px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: rgba(16, 24, 44, .5);
+  background: rgba(var(--deep-rgb), .5);
   color: inherit;
   font: 12px/1.3 var(--mono);
   transition: border-color .18s, box-shadow .18s;
@@ -68,7 +68,7 @@
 .usage-bar {
   height: 6px;
   border-radius: 999px;
-  background: rgba(133, 158, 214, .14);
+  background: rgba(var(--line-rgb), .14);
   overflow: hidden;
 }
 
@@ -117,7 +117,7 @@
   animation: slide .26s cubic-bezier(.2, .8, .2, 1);
 }
 
-.knowledge-item:hover { background: rgba(133, 158, 214, .08); }
+.knowledge-item:hover { background: rgba(var(--line-rgb), .08); }
 
 .knowledge-info {
   flex: 1;
