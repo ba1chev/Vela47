@@ -30,7 +30,7 @@ class ModelClientOllama(ModelClientBase):
     def _format_message(self, message: MessageBase) -> dict:
         formatted: dict = {
             "role": MODEL_ROLE_MAP[message.type],
-            "content": message.content if isinstance(message.content, str) else str(message.content)
+            "content": message.text
         }
         if isinstance(message, MessageAI) and message.tool_calls:
             formatted["tool_calls"] = [
