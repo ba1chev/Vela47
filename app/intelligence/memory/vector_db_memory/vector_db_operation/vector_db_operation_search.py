@@ -24,7 +24,7 @@ class VectorDbOperationSearch(VectorDbOperation):
     def operation_type(self) -> VectorDbOperationType:
         return VectorDbOperationType.SEARCH
 
-    def apply(self, entries: list[VectorDbMemoryEntry]) -> list[VectorDbMemoryEntry]:
+    def scored(self, entries: list[VectorDbMemoryEntry]) -> list[tuple[VectorDbMemoryEntry, float]]:
         scored = sorted(
             ((cosine_similarity(current.vector, self._query_vector), current) for current in entries),
             key = lambda current_pair: current_pair[0],
@@ -36,4 +36,7 @@ class VectorDbOperationSearch(VectorDbOperation):
             "top_k": self._top_k,
             "ranking": [describe_entry(current, score) for score, current in scored[:RANKING_TRACE_LIMIT]]
         })
-        return [current for _, current in scored[:self._top_k]]
+        return [(current, score) for score, current in scored[:self._top_k]]
+
+    def apply(self, entries: list[VectorDbMemoryEntry]) -> list[VectorDbMemoryEntry]:
+        return [current for current, _ in self.scored(entries)]
