@@ -7,6 +7,7 @@ from app.intelligence.memory import ShortTermMemory
 from app.intelligence.memory import ContextWindowPolicy
 from app.intelligence.memory import ContextWindowOperation
 from tests.fixtures.memory.slide_policy import SlidePolicy
+from app.intelligence.memory import CompactToolResultsPolicy
 from app.intelligence.memory import ContextWindowOperationSlide
 from tests.fixtures.memory.keep_all_policy import KeepAllPolicy
 
@@ -86,3 +87,13 @@ class TestContextWindow:
         cw = ContextWindow(memory = mem, max_window_size = 10)
         cw.set_policy(KeepAllPolicy())
         assert cw.build() == []
+
+
+    def test_a_policy_that_applies_below_capacity_is_asked(self):
+        memory = make_memory("task")
+        memory.append_message("x" * 500, MessageType.TOOL_MESSAGE, tool_call_id = "c1", name = "read_file")
+        window = ContextWindow(memory = memory, max_window_size = 10)
+        window.set_policy(CompactToolResultsPolicy(max_tool_chars = 100, keep_last = 0))
+        window.update()
+        assert window.build()[1].text.startswith("[The result of read_file was removed")
+        assert memory.get_all()[1].text == "x" * 500
