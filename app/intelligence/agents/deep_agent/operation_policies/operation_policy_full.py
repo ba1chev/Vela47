@@ -25,13 +25,15 @@ class OperationPolicyFull(OperationPolicy):
         subagent_factory: OperationSubagentFactoryBase,
         sandbox_pool: SandboxPoolBase,
         tracing_service: Optional[TracingServiceBase] = None,
-        subagent_peering: Optional[OperationSubagentPeering] = None) -> None:
+        subagent_peering: Optional[OperationSubagentPeering] = None,
+        max_parallel_subagents: int = 3) -> None:
         self._planning_model: ModelFoundation = planning_model
         self._merging_model: ModelFoundation = merging_model
         self._subagent_factory: OperationSubagentFactoryBase = subagent_factory
         self._sandbox_pool: SandboxPoolBase = sandbox_pool
         self._tracing_service: Optional[TracingServiceBase] = tracing_service
         self._subagent_peering: Optional[OperationSubagentPeering] = subagent_peering
+        self._max_parallel_subagents: int = max_parallel_subagents
 
     def resolve(self, factory: OperationLayersFactoryBase) -> list[OperationLayerBase]:
         return [
@@ -43,7 +45,8 @@ class OperationPolicyFull(OperationPolicy):
                 subagent_factory = self._subagent_factory,
                 sandbox_pool = self._sandbox_pool,
                 tracing_service = self._tracing_service,
-                peering = self._subagent_peering
+                peering = self._subagent_peering,
+                max_parallel = self._max_parallel_subagents
             ),
             factory.create(
                 OperationType.MERGING,

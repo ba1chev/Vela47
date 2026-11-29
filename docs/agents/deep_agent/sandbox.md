@@ -22,7 +22,7 @@ A command's result is a `SandboxCommandResult`: the exit code, stdout and stderr
 
 ## Pool and slots
 
-`SandboxPoolBase` is a fixed number of slots, filled once when the server starts. The subagents layer leases a slot with `acquire()` for each task, gets the task's environment with `env_for(slot, run_id)` and gives the slot back with `release()`; `available` is the number of free slots. The pool never grows. When every slot is leased, `acquire()` raises instead of waiting, and the run fails with that error. Releasing a free slot is harmless, so the layer releases in a `finally` block. Leasing is guarded by a lock, and the fixed size caps how many subagents run at once across all users.
+`SandboxPoolBase` is a fixed number of slots, filled once when the server starts. The subagents layer leases a slot with `acquire()` for each task, gets the task's environment with `env_for(slot, run_id)` and gives the slot back with `release()`; `available` is the number of free slots. The pool never grows. When every slot is leased, `acquire()` raises instead of waiting, and the task that asked becomes an error result while the rest of the run goes on. Releasing a free slot is harmless, so the layer releases in a `finally` block. Leasing is guarded by a lock, and the fixed size caps how many subagents run at once across all users; one run uses at most three at a time, plus one kept for agent-to-agent messages.
 
 A slot is leased per task while the directory belongs to the run. A run that keeps a CODE subagent for [agent-to-agent messages](a2a.md) holds two slots.
 

@@ -18,7 +18,8 @@ The system prompt lists the four kinds of worker, one line each, written from `S
 
 - an empty list of steps for a greeting, small talk, a question about the conversation, or a question answerable from general knowledge without current information, sources, files or code; merging then answers directly;
 - otherwise as few steps as the request needs, never more than 4, with CODE, TEST and REVIEW only for requests about program code;
-- every step written as a complete instruction, with the exact names, files and values from the request and what to report back, since a worker sees only its own step and the request;
+- every step written as a complete instruction, with the exact names, files and values from the request and what to report back, since a worker sees only its own step, the request and the reports of the steps it depends on;
+- for every step, the earlier steps whose reports it needs, and `[]` for steps that need nothing from each other, which then run at the same time;
 - one kind of work per step, no two steps doing the same work, and no step that only summarises or writes up the answer.
 
 It ends with the output format and three short example plans: code with a test, a greeting with no steps, and a research question.
@@ -32,8 +33,9 @@ The reply is an `OperationPlan`: a `goal`, the request restated in one sentence,
 | `index` | Position in the plan, from 0 |
 | `description` | The instruction the worker will receive |
 | `subagent_type` | `RESEARCH`, `CODE`, `TEST` or `REVIEW` |
+| `depends_on` | Indexes of earlier steps whose reports this step needs |
 
-The JSON schema of `OperationPlan` is sent with the call as its output schema, with `maxItems` set to 4 on the steps. Ollama takes it as `format` and holds decoding to it; Bedrock takes it as a JSON schema output format, and a model that rejects it is asked again without. The schema is not pasted into the prompt: its field descriptions are written for developers, and a small model given it planned worse and sometimes copied it back. The examples show the shape instead, and a unit test keeps every field and type the schema allows named in the prompt. Subagent types are strings, not numbers, so the planner writes `CODE` rather than having to remember which number stands for it.
+The JSON schema of `OperationPlan` is sent with the call as its output schema, with `maxItems` set to 4 on the steps and `depends_on` required as a list of integers, so a model held to the schema always decides it. Ollama takes it as `format` and holds decoding to it; Bedrock takes it as a JSON schema output format, and a model that rejects it is asked again without. The schema is not pasted into the prompt: its field descriptions are written for developers, and a small model given it planned worse and sometimes copied it back. The examples show the shape instead, and a unit test keeps every field and type the schema allows named in the prompt. Subagent types are strings, not numbers, so the planner writes `CODE` rather than having to remember which number stands for it.
 
 `OutputParserStructured` validates the reply against `OperationPlan`, after unwrapping a reply that arrives whole in a Markdown code block. A malformed plan raises in this layer, and the run fails there rather than in a later layer. A plan longer than 4 steps is cut to its first 4, since not every backend holds decoding to the schema.
 
@@ -48,8 +50,19 @@ Decomposition calls no model. The planner has already decided what the work is, 
 | `subagent_type` | The step's subagent type |
 | `instruction` | The step's description, verbatim |
 | `goal` | The user's request, as written |
+| `depends_on` | The ids of the tasks it waits for and whose reports it receives |
 
 The request travels with every task because a planner rarely repeats every name in every step. "Identify the requirements of the hackathon" no longer says which hackathon, and a worker holding only that step would be left guessing. The request is kept in a field of its own rather than written into the instruction, so the instruction stays what the plan said and the trace shows the step, not the whole request again. The two are joined only when the task is handed to its subagent. Without a plan, the task list stays empty.
+
+### Dependencies
+
+The plan is a graph: each step names the earlier steps it builds on, and the subagents layer runs every step as soon as those have finished, several at once. Decomposition holds the planner's dependencies to three rules before they become tasks:
+
+- **Only earlier steps.** A step can depend only on a step before it in the plan, so the graph has no cycle by construction and the plan's order is always a valid order to run it in. A dependency on a later or unknown step is dropped. A step for which the planner wrote nothing depends on the step before it, which keeps such a plan running in order.
+- **The workspace in order.** CODE, TEST and REVIEW change or read the run's shared files, so each of them always waits for the one of these before it, whatever the planner wrote. Two subagents never edit the same workspace at once.
+- **RESEARCH reads no reports.** A RESEARCH step depends on nothing. It is the only worker that reads the web, and `fetch_url` may open any address that appears in its task; a report handed to it could carry a link injected into a page another step read, and make that address one it may fetch. CODE, TEST and REVIEW have no network access, so a report cannot lead them anywhere.
+
+In practice, steps that research separate things run together, and the code steps receive what the research found. A request to compare two releases runs its two RESEARCH steps at the same time; a request to look up an algorithm, implement it and test it runs RESEARCH, then CODE with its report, then TEST with both.
 
 ## Parameters
 
@@ -58,6 +71,7 @@ The request travels with every task because a planner rarely repeats every name 
 | Earlier messages passed on | 8 | `build_deep_agent` (`max_context_window_size` of `DeepAgent`) |
 | Characters per earlier message | 1,200 | `AgentBase.HISTORY_MESSAGE_CHARS` |
 | Steps per plan | 4 | `OperationPlanningLayer.MAX_STEPS` |
+| Steps running at once | 3 | `SUBAGENT_MAX_PARALLEL` in `build_deep_agent` |
 | Planning temperature | 0.1, reasoning off | `build_deep_agent` |
 | Context per model call | 8,192 tokens | `CONTEXT_WINDOW_TOKENS` |
 | Model | `qwen3.5:9b` on Ollama, `eu.anthropic.claude-sonnet-5-5` on Bedrock | `MODEL_NAMES` |
@@ -84,4 +98,4 @@ Tests: `tests/unit/agents/deep_agent/test_deep_agent.py`, `test_operation_pipeli
 
 ## Trace
 
-The run opens with a conversation memory step: how many earlier messages there were, how many were passed on and how many were cut. The pipeline is a span, and each layer a span inside it, which closes with what the context holds by then: flagged findings, steps, tasks, results and whether there is an answer. The Security layer holds one security event per text it inspected, clean or flagged, with the detector, the source, the text and the verdict. The Planning layer holds the model call (the whole prompt, the schema's title, the reply and the tokens) and a Plan step with the subagent types in order (or "no step needed"), every step, and how many steps were dropped over the cap. The Decomposition layer holds a Tasks step with every task.
+The run opens with a conversation memory step: how many earlier messages there were, how many were passed on and how many were cut. The pipeline is a span, and each layer a span inside it, which closes with what the context holds by then: flagged findings, steps, tasks, results and whether there is an answer. The Security layer holds one security event per text it inspected, clean or flagged, with the detector, the source, the text and the verdict. The Planning layer holds the model call (the whole prompt, the schema's title, the reply and the tokens) and a Plan step with the subagent types in order (or "no step needed"), every step, and how many steps were dropped over the cap. The Decomposition layer holds a Tasks step with every task, how many are free to start at once, the edges of the graph, and every change the three rules made to what the planner wrote.

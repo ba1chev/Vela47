@@ -49,7 +49,20 @@ class TestOperationPlanningLayer:
         OperationPlanningLayer(model).execute(OperationContext(goal = MessageHuman(content = "add tests")))
         expected = OperationPlan.model_json_schema()
         expected["properties"]["steps"]["maxItems"] = OperationPlanningLayer.MAX_STEPS
+        step = expected["$defs"]["OperationStep"]
+        step["properties"]["depends_on"] = {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 0},
+            "description": step["properties"]["depends_on"]["description"]
+        }
+        step["required"] = ["index", "description", "subagent_type", "depends_on"]
         assert model.output_schemas == [expected]
+
+    def test_the_planner_must_say_what_each_step_depends_on(self):
+        model = FakeModel([PLAN])
+        OperationPlanningLayer(model).execute(OperationContext(goal = MessageHuman(content = "add tests")))
+        step = model.output_schemas[0]["$defs"]["OperationStep"]
+        assert "depends_on" in step["required"] and step["properties"]["depends_on"]["type"] == "array"
 
     def test_a_plan_longer_than_the_cap_is_cut(self):
         steps = [{"index": index, "description": f"look up part {index}", "subagent_type": "RESEARCH"} for index in range(6)]

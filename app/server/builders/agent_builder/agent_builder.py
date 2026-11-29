@@ -57,6 +57,7 @@ SUBAGENT_PEERS = {
     OperationSubagentType.REVIEW: OperationSubagentType.CODE
 }
 SUBAGENT_MAX_PEER_MESSAGES = 2
+SUBAGENT_MAX_PARALLEL = 3
 
 
 def subagent_tool_factories(knowledge_memory: VectorDbMemory, web_fetcher: WebFetcher,
@@ -131,7 +132,8 @@ def build_deep_agent(tracing_service: TracingServiceBase, sandbox_pool: SandboxP
         subagent_factory = OperationSubagentFactory(blueprints, tracing_service),
         sandbox_pool = sandbox_pool,
         tracing_service = tracing_service,
-        subagent_peering = subagent_peering(sandbox_pool)
+        subagent_peering = subagent_peering(sandbox_pool),
+        max_parallel_subagents = SUBAGENT_MAX_PARALLEL
     )
 
     return DeepAgent(

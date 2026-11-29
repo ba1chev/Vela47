@@ -4,7 +4,7 @@
 # the kind of change it carries (see docs/operations/change_management.md):
 #   infrastructure: none | additive | breaking
 #   database:       none | expand | contract
-version: 2.1.0
+version: 2.2.0
 infrastructure: none
 database: none
-summary: Let the local environment run its models on Bedrock as well as Ollama, chosen with model_client
+summary: Run the deep agent plan as a dependency graph, with independent steps in parallel and earlier reports passed on

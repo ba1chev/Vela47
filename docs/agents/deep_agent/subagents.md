@@ -1,8 +1,10 @@
 # Subagents
 
-The subagents do the work of a plan: one fresh subagent per task, each a small ReAct loop over three or four tools. A subagent sees its instruction and the user's request, never the plan, the other tasks or the conversation, so each step is a narrow job a small model can finish. Tasks run one after another, in the order of the plan, and share the run's workspace, so files a CODE step writes are there for the TEST step after it.
+The subagents do the work of a plan: one fresh subagent per task, each a small ReAct loop over three or four tools. A subagent sees its instruction, the user's request and the reports of the tasks it depends on, never the plan, the other tasks or the conversation, so each step is a narrow job a small model can finish. Tasks run as a graph (see [planning](planning.md#dependencies)): up to three at once, each as soon as the tasks it depends on have finished, and all share the run's workspace, so files a CODE step writes are there for the TEST step after it.
 
-For each task the layer leases a slot from the sandbox pool, builds the subagent through the factory, runs it, and releases the slot in a `finally` block. A subagent that raises becomes an error result with the exception's text, and the other steps continue. The sandbox is described in [sandbox](sandbox.md).
+For each task the layer leases a slot from the sandbox pool, builds the subagent through the factory, runs it on a worker thread, and releases the slot in a `finally` block. A subagent that raises becomes an error result with the exception's text, and so does a task that finds no free slot. A task whose dependency failed is not run: its result says which step it was waiting for. Tasks that do not depend on the failure go on, and the results are handed to merging in the order of the plan.
+
+The reports a task depends on are placed above its instruction, each with the step's number, type and instruction, its status, its report cut to 2,000 characters and the facts its probes checked. Each report is inspected for poisoning first, in monitor mode like every other check. RESEARCH never receives them, even when told it depends on a step. The sandbox is described in [sandbox](sandbox.md).
 
 ## Types and toolsets
 
@@ -91,3 +93,5 @@ Tests: `tests/unit/agents/deep_agent/test_operation_subagent.py`, `test_operatio
 ## Trace
 
 Each subagent is a span named by its type, with the task's id, the slot and the instruction, closed with the status, the report and the evidence. The slot's lease and release are events of their own. Inside the span, a Workspace step lists the files already in the sandbox, a Peer step names the worker it can message, and a Setup step holds the tools, the probes, the turn cap, the system prompt and the task message. Each turn is a step holding its context window (messages in the window against messages remembered), the model call and a span per tool call with its arguments, status and result, the security check of the result inside it. A reminder to act, running out of turns and a cleaned report are steps of their own, and each probe has a step before and after the loop, the latter with the facts it found.
+
+Before a task starts, an Inputs step lists the reports it receives, and every task that was not run leaves a step saying which failed step it was waiting for. The layer closes with a Schedule step: the time each task took, their sum, the wall time of the layer and the ratio between the two, which is how much the graph ran in parallel.

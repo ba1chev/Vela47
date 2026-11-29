@@ -1,5 +1,5 @@
+from typing import Optional
 from pydantic import BaseModel, Field
-
 from app.intelligence.agents import OperationSubagentType
 
 
@@ -32,12 +32,18 @@ class OperationTask(BaseModel):
     )
     instruction: str = Field(
         description = "The exact instruction handed to the subagent as a MessageHuman. Self-"
-            "contained by construction — a subagent sees this and the goal, never the plan or "
-            "the other tasks, which is what keeps subagents single-responsibility."
+            "contained by construction: a subagent sees this, the goal and the reports of the "
+            "tasks it depends on, never the plan or the other tasks."
     )
     goal: str = Field(
         default = "",
         description = "The user's request the plan was made for, handed to the subagent with "
             "the instruction so it knows what the step refers to. Empty when the task was not "
             "made from a request, in which case the instruction is handed over alone."
+    )
+    depends_on: Optional[list[str]] = Field(
+        default = None,
+        description = "Ids of the earlier tasks this one waits for and whose reports it receives. "
+            "An empty list runs it as soon as a worker is free. None, for a task not made by the "
+            "decomposition layer, means the task before it, so such tasks run in order."
     )

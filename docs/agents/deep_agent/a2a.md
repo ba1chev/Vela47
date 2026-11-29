@@ -16,7 +16,7 @@ A subagents layer without a peering runs every subagent in isolation.
 
 The subagents layer runs the tasks of a run in order. When a CODE step ends successfully, the layer keeps that subagent and its sandbox slot instead of releasing the slot. A later CODE step replaces it, and the older one's slot is released. A failed CODE step is never kept. When the layer ends, every kept subagent's slot is released in a `finally` block, so no slot outlives the run.
 
-While a later step runs, the run holds two slots. If the pool has none left when a step needs one, the layer releases the kept subagents and leases again; that step and the ones after it run without a peer. When no subagent is kept, a full pool raises as usual (see [sandbox](sandbox.md)).
+While a later step runs, the run holds two slots. If the pool has none left when a CODE, TEST or REVIEW step needs one, the layer releases the kept subagents and leases again; that step and the ones after it run without a peer. These steps run one at a time, so the kept subagents are idle whenever one of them asks; a RESEARCH step running beside them never releases them. When no subagent is kept, a full pool fails only the step that asked (see [sandbox](sandbox.md)).
 
 ## The message_worker tool
 

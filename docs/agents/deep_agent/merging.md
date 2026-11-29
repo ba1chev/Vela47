@@ -23,7 +23,7 @@ Checked by the system: The system ran the tests after this step: All tests passe
 Write your answer to the user's request now.
 ```
 
-The request is the one the user wrote, not the planner's restatement of it. Results follow in the order the steps ran. Each step's instruction is found through the task its result names by id, and failing that, from the plan step at the same position. A report marked `error` carries the exception that ended the step, passed on as it is: a gap belongs in an honest answer. When the plan had no steps, the line after the request reads "No step was needed for this request." and no step follows.
+The request is the one the user wrote, not the planner's restatement of it. Results follow in the order of the plan, whichever finished first. Each step's instruction is found through the task its result names by id, and failing that, from the plan step at the same position. A report marked `error` carries the exception that ended the step, passed on as it is: a gap belongs in an honest answer. When the plan had no steps, the line after the request reads "No step was needed for this request." and no step follows.
 
 Two other layouts failed. With the reports listed apart from the steps, a small model paired reports with the wrong steps; under capitalised labels, it copied the labels into the answer. Each report therefore sits in plain sentences under the step it answers.
 
