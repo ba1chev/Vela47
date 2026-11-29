@@ -16,7 +16,7 @@ class OperationLayersFactory(OperationLayersFactoryBase):
       SECURITY      -> OperationSecurityLayer(tracing_service=<TracingServiceBase>)
       PLANNING      -> OperationPlanningLayer(model=<ModelFoundation>)
       DECOMPOSITION -> OperationDecompositionLayer()
-      SUBAGENTS     -> OperationSubagentsLayer(subagent_factory=<...>, sandbox_pool=<...>, peering=<...>)
+      SUBAGENTS     -> OperationSubagentsLayer(subagent_factory=<...>, sandbox_pool=<...>, peering=<...>, max_parallel=<int>)
       MERGING       -> OperationMergingLayer(model=<ModelFoundation>)"""
 
     def create(self, type: OperationType, **kwargs: Any) -> OperationLayerBase:
