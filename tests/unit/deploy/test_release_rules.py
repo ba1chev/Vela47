@@ -23,7 +23,7 @@ class TestReleaseRules:
         assert "needs a new version" in violations(make_manifest("1.0.0"), [APP])[0]
 
     def test_documentation_and_local_only_changes_need_no_release(self):
-        changed = ["docs/release_process.md", "deploy/terraform/modules/app/README.md", "deploy/terraform/environments/local/docker/main.tf", "tests/unit/x.py"]
+        changed = ["docs/operations/release_process.md", "deploy/terraform/modules/app/README.md", "deploy/terraform/environments/local/docker/main.tf", "tests/unit/x.py"]
         rules = ReleaseRules(make_manifest("1.0.0"), changed, make_manifest("1.0.0"), (1, 0, 0))
         assert not rules.releases and rules.violations() == []
 
