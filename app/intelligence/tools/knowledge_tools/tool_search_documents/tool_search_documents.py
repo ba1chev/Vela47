@@ -1,5 +1,6 @@
 from typing import Optional
 
+from app.intelligence.text import shorten
 from app.intelligence.tools import ToolBase
 from app.intelligence.memory import VectorDbMemory
 from app.intelligence.memory import HybridSearchPolicy
@@ -62,9 +63,7 @@ class ToolSearchDocuments(ToolBase[ToolSearchDocumentsInput, str]):
         passages = []
         for index, current_entry in enumerate(entries[:input.top_k], start = 1):
             message = current_entry.message
-            content = message.content if isinstance(message.content, str) else str(message.content)
-            if len(content) > self.MAX_PASSAGE_CHARS:
-                content = content[:self.MAX_PASSAGE_CHARS].rstrip() + " …"
+            content = shorten(message.text, self.MAX_PASSAGE_CHARS)
             part = current_entry.metadata.source.chunk_index if current_entry.metadata is not None else None
             source = message.name or "untitled document"
             label = f"{source}, part {part + 1}" if isinstance(part, int) else source
