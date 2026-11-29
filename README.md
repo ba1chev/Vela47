@@ -132,6 +132,7 @@ About 19,000 lines of Python in 560 files, one class per file, plus a plain HTML
 - **Factory and registry.** 23 factories build those implementations from an enum, each reading a registry kept in a file of its own, so adding one is a new class and a registry entry.
 - **Pipeline over a shared context.** The deep agent, the RAG agent, the security checks of a request and the ingestion of a document each run a sequence of layers that read and write one context object. A policy object decides which layers run.
 - **Dependency injection.** Builders in `app/server/builders/` assemble each agent from its model, tools, memory and sandbox pool. Nothing creates its own dependencies, so tests pass fakes instead.
+- **Middleware.** A cross-cutting change to a component just before it is used, through `MiddlewareBase[T]`: the context window of a subagent is compacted before every model call, and every tool result is inspected for prompt attacks and capped in length before a model reads it.
 - **Null object and observer.** Components always hold a tracer and report unconditionally; a null tracer stands in when nobody listens, and subscribers receive events as they happen.
 
 ### Practices
