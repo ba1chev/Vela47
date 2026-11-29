@@ -62,7 +62,6 @@ function makeLayer() {
 
 const skyLayer = makeLayer();
 const landLayer = makeLayer();
-const foregroundLayer = makeLayer();
 const cityLayer = makeLayer();
 
 let sceneWidth = 0;
@@ -149,6 +148,29 @@ function paintSun(context) {
   context.fillStyle = halo;
   context.fillRect(0, 0, sceneWidth, horizonY);
 
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, sceneWidth, horizonY);
+  context.clip();
+  const rays = 18;
+  for (let ray = 0; ray < rays; ray += 1) {
+    const angle = Math.PI + (Math.PI * (ray + 0.25)) / rays;
+    const spread = Math.PI / rays * 0.3;
+    const reach = Math.max(sceneWidth, sceneHeight);
+    const beam = context.createRadialGradient(x, y, radius, x, y, reach * 0.7);
+    beam.addColorStop(0, "rgba(255, 196, 140, .07)");
+    beam.addColorStop(0.6, "rgba(255, 196, 140, .025)");
+    beam.addColorStop(1, "rgba(255, 196, 140, 0)");
+    context.fillStyle = beam;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle - spread) * reach, y + Math.sin(angle - spread) * reach);
+    context.lineTo(x + Math.cos(angle + spread) * reach, y + Math.sin(angle + spread) * reach);
+    context.closePath();
+    context.fill();
+  }
+  context.restore();
+
   const sun = document.createElement("canvas");
   sun.width = sun.height = Math.ceil(radius * 2);
   const sunContext = sun.getContext("2d");
@@ -180,35 +202,62 @@ function placeStars() {
   }
 }
 
-// Long thin bands of cloud, lit pink from below, that drift slowly across the sun.
+// Cartoon clouds: puffy heaps with a flat base, dark violet on top and lit pink from
+// below by the sun, and between them a few long thin streaks. All drift slowly.
+function puffyCloud(random, width) {
+  const height = width * 0.34;
+  const sprite = document.createElement("canvas");
+  sprite.width = Math.ceil(width);
+  sprite.height = Math.ceil(height);
+  const context = sprite.getContext("2d");
+  const base = height * 0.92;
+  context.beginPath();
+  const puffs = 5 + Math.floor(random() * 3);
+  for (let puff = 0; puff < puffs; puff += 1) {
+    const along = (puff + 0.5) / puffs;
+    const radius = height * (0.22 + 0.3 * Math.sin(Math.PI * along)) * (0.8 + random() * 0.3);
+    const centerX = width * (0.1 + 0.8 * along);
+    context.moveTo(centerX + radius, base - radius * 0.6);
+    context.arc(centerX, base - radius * 0.6, radius, 0, Math.PI * 2);
+  }
+  context.rect(width * 0.08, base - height * 0.25, width * 0.84, height * 0.25);
+  context.save();
+  context.clip();
+  context.fillStyle = verticalGradient(context, 0, base, ["#4a1f6e", "#9a3a8a", "#ff8fb8"]);
+  context.fillRect(0, 0, width, base);
+  context.restore();
+  context.globalCompositeOperation = "destination-out";
+  context.fillRect(0, base, width, height - base);
+  return sprite;
+}
+
+function streakCloud(random, width) {
+  const height = 6 + random() * 8;
+  const sprite = document.createElement("canvas");
+  sprite.width = Math.ceil(width);
+  sprite.height = Math.ceil(height * 3);
+  const context = sprite.getContext("2d");
+  const gradient = context.createLinearGradient(0, 0, width, 0);
+  gradient.addColorStop(0, "rgba(255, 130, 190, 0)");
+  gradient.addColorStop(0.5, "rgba(255, 130, 190, .45)");
+  gradient.addColorStop(1, "rgba(255, 130, 190, 0)");
+  context.fillStyle = gradient;
+  context.beginPath();
+  context.ellipse(width / 2, height * 1.5, width / 2, height / 2, 0, 0, Math.PI * 2);
+  context.fill();
+  return sprite;
+}
+
 function placeClouds() {
   const random = seeded(808);
-  clouds = Array.from({ length: SCENE.clouds }, (_, index) => {
-    const width = sceneWidth * (0.25 + random() * 0.3);
-    const height = 6 + random() * 10;
-    const sprite = document.createElement("canvas");
-    sprite.width = Math.ceil(width);
-    sprite.height = Math.ceil(height * 3);
-    const context = sprite.getContext("2d");
-    for (let puff = 0; puff < 7; puff += 1) {
-      const puffX = width * (0.1 + random() * 0.8);
-      const puffWidth = width * (0.15 + random() * 0.3);
-      const gradient = context.createRadialGradient(puffX, height * 1.5, 0, puffX, height * 1.5, puffWidth);
-      gradient.addColorStop(0, `rgba(${index % 2 ? "255, 120, 190" : "190, 90, 220"}, .32)`);
-      gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-      context.fillStyle = gradient;
-      context.save();
-      context.translate(0, height * 1.5);
-      context.scale(1, height / puffWidth);
-      context.translate(0, -height * 1.5);
-      context.fillRect(0, 0, width, height * 3 * (puffWidth / height));
-      context.restore();
-    }
+  clouds = Array.from({ length: SCENE.clouds + 3 }, (_, index) => {
+    const puffy = index % 3 !== 2;
+    const width = puffy ? sceneWidth * (0.1 + random() * 0.12) : sceneWidth * (0.25 + random() * 0.25);
     return {
-      sprite,
+      sprite: puffy ? puffyCloud(random, width) : streakCloud(random, width),
       x: random() * sceneWidth,
-      y: horizonY * (0.3 + random() * 0.45),
-      speed: 4 + random() * 9,
+      y: horizonY * (puffy ? 0.12 + random() * 0.45 : 0.35 + random() * 0.45),
+      speed: 3 + random() * 7,
     };
   });
 }
@@ -483,6 +532,70 @@ function paintBeach(context) {
       context.fill();
     }
   }
+
+  const band = sandY - shoreY;
+  paintLifeguardHut(context, sceneWidth * 0.425, shoreY + band * 0.75, band * 1.5);
+  paintVolleyballNet(context, sceneWidth * 0.58, shoreY + band * 0.8, band * 0.9);
+}
+
+// A pastel lifeguard hut on stilts with a ramp, a striped roof and a red flag.
+function paintLifeguardHut(context, x, baseY, height) {
+  const width = height * 0.9;
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 1.2;
+  context.beginPath();
+  for (const leg of [-0.35, 0.35]) {
+    context.moveTo(x + leg * width, baseY);
+    context.lineTo(x + leg * width * 0.8, baseY - height * 0.45);
+  }
+  context.moveTo(x + width * 0.4, baseY - height * 0.42);
+  context.lineTo(x + width * 0.95, baseY);
+  context.stroke();
+  context.fillStyle = "#7ff0e0";
+  context.fillRect(x - width * 0.38, baseY - height * 0.8, width * 0.76, height * 0.36);
+  context.strokeRect(x - width * 0.38, baseY - height * 0.8, width * 0.76, height * 0.36);
+  context.fillStyle = "#ff5fa8";
+  context.fillRect(x - width * 0.38, baseY - height * 0.66, width * 0.76, height * 0.07);
+  context.beginPath();
+  context.moveTo(x - width * 0.48, baseY - height * 0.8);
+  context.lineTo(x, baseY - height * 0.98);
+  context.lineTo(x + width * 0.48, baseY - height * 0.8);
+  context.closePath();
+  context.fillStyle = "#ffb43d";
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.moveTo(x, baseY - height * 0.98);
+  context.lineTo(x, baseY - height * 1.25);
+  context.stroke();
+  context.fillStyle = "#ff3355";
+  context.fillRect(x, baseY - height * 1.25, width * 0.22, height * 0.1);
+}
+
+function paintVolleyballNet(context, x, baseY, height) {
+  const half = height * 1.3;
+  context.strokeStyle = SCENE.outline;
+  context.lineWidth = 1.2;
+  context.beginPath();
+  context.moveTo(x - half, baseY);
+  context.lineTo(x - half, baseY - height);
+  context.moveTo(x + half, baseY);
+  context.lineTo(x + half, baseY - height);
+  context.stroke();
+  context.strokeStyle = "rgba(255, 246, 250, .8)";
+  context.lineWidth = 0.8;
+  context.beginPath();
+  for (let row = 0; row <= 3; row += 1) {
+    const y = baseY - height * (0.55 + row * 0.13);
+    context.moveTo(x - half, y);
+    context.lineTo(x + half, y);
+  }
+  for (let column = 1; column < 8; column += 1) {
+    const netX = x - half + (half * 2 * column) / 8;
+    context.moveTo(netX, baseY - height * 0.55);
+    context.lineTo(netX, baseY - height * 0.94);
+  }
+  context.stroke();
 }
 
 // Where the road and its sidewalks are at a height on the ground: the half widths grow
@@ -698,12 +811,6 @@ function paintPalm(context, baseX, baseY, height, lean, rim) {
     context.restore();
   }
   palmShape(context, baseX, baseY, height, lean, SCENE.silhouette);
-}
-
-function paintForeground(context) {
-  const palm = Math.min(sceneHeight * 0.78, 700);
-  paintPalm(context, sceneWidth * 0.035, sceneHeight + 10, palm, 0.55, true);
-  paintPalm(context, sceneWidth * 0.97, sceneHeight + 10, palm * 0.92, -0.5, true);
 }
 
 // The roadside palms, one leaning each way, and the lamps' warm halo, as sprites that
@@ -954,6 +1061,472 @@ function drawVessels(time) {
   }
 }
 
+// ---------- the traffic and the passers-by ----------
+
+// A retro sports car from behind: a pink wedge, a dark rear window catching the
+// sunset, a full-width tail light bar, a plate and the tyres.
+function paintCarRear(context) {
+  outlined(context, "#2a1240", () => context.roundRect(18, 92, 46, 34, 8));
+  outlined(context, "#2a1240", () => context.roundRect(176, 92, 46, 34, 8));
+  outlined(context, "#ff5fa8", () => {
+    context.moveTo(10, 104);
+    context.lineTo(14, 70);
+    context.quadraticCurveTo(40, 58, 70, 56);
+    context.lineTo(84, 30);
+    context.quadraticCurveTo(120, 22, 156, 30);
+    context.lineTo(170, 56);
+    context.quadraticCurveTo(200, 58, 226, 70);
+    context.lineTo(230, 104);
+    context.closePath();
+  });
+  outlined(context, "#2b2050", () => {
+    context.moveTo(90, 34);
+    context.quadraticCurveTo(120, 28, 150, 34);
+    context.lineTo(160, 54);
+    context.lineTo(80, 54);
+    context.closePath();
+  });
+  context.fillStyle = "rgba(255, 170, 200, .45)";
+  context.fillRect(96, 38, 20, 3);
+  context.fillStyle = "#c13f8f";
+  context.fillRect(14, 86, 212, 18);
+  outlined(context, "#ff3355", () => context.roundRect(22, 70, 196, 12, 4));
+  context.fillStyle = "#ffd0d8";
+  context.fillRect(30, 74, 30, 4);
+  context.fillRect(180, 74, 30, 4);
+  outlined(context, "#fff1f6", () => context.roundRect(100, 88, 40, 13, 2));
+}
+
+// The same car from the front: a cyan body, pop-up headlights, a dark windscreen with
+// a streak of sky in it and a grille.
+function paintCarFront(context) {
+  outlined(context, "#2a1240", () => context.roundRect(18, 92, 46, 34, 8));
+  outlined(context, "#2a1240", () => context.roundRect(176, 92, 46, 34, 8));
+  outlined(context, "#22c8e0", () => {
+    context.moveTo(10, 106);
+    context.lineTo(14, 74);
+    context.quadraticCurveTo(40, 62, 74, 60);
+    context.lineTo(88, 32);
+    context.quadraticCurveTo(120, 24, 152, 32);
+    context.lineTo(166, 60);
+    context.quadraticCurveTo(200, 62, 226, 74);
+    context.lineTo(230, 106);
+    context.closePath();
+  });
+  outlined(context, "#2b2050", () => {
+    context.moveTo(92, 36);
+    context.quadraticCurveTo(120, 30, 148, 36);
+    context.lineTo(158, 58);
+    context.lineTo(82, 58);
+    context.closePath();
+  });
+  context.fillStyle = "rgba(255, 170, 200, .5)";
+  context.fillRect(100, 42, 26, 3);
+  context.fillStyle = "#1890aa";
+  context.fillRect(14, 90, 212, 16);
+  outlined(context, "#fff6d0", () => context.roundRect(24, 72, 44, 13, 3));
+  outlined(context, "#fff6d0", () => context.roundRect(172, 72, 44, 13, 3));
+  outlined(context, "#2a1240", () => context.roundRect(90, 76, 60, 10, 2));
+}
+
+// A roller skater seen from behind, in two strides.
+function paintSkater(context, stride) {
+  const step = stride ? 7 : -7;
+  context.lineCap = "round";
+  context.strokeStyle = "#f2c09a";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(18, 52);
+  context.lineTo(18 - step, 72);
+  context.moveTo(26, 52);
+  context.lineTo(26 + step, 72);
+  context.stroke();
+  outlined(context, "#fff1f6", () => context.roundRect(9 - step, 70, 14, 6, 3));
+  outlined(context, "#fff1f6", () => context.roundRect(21 + step, 70, 14, 6, 3));
+  outlined(context, "#22c8e0", () => context.roundRect(12, 40, 20, 14, 4));
+  outlined(context, "#ff5fa8", () => context.roundRect(10, 18, 24, 24, 6));
+  context.strokeStyle = "#f2c09a";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(10, 24);
+  context.lineTo(3, 38 + step * 0.6);
+  context.moveTo(34, 24);
+  context.lineTo(41, 38 - step * 0.6);
+  context.stroke();
+  outlined(context, "#3a1a10", () => context.arc(22, 11, 8, 0, Math.PI * 2));
+  outlined(context, "#ffd65a", () => context.roundRect(13, 2, 18, 6, 3));
+}
+
+// A roadside billboard on two posts: a dark board with a neon border and the name.
+function paintBillboard(context) {
+  outlined(context, "#2a1240", () => context.rect(60, 150, 12, 70));
+  outlined(context, "#2a1240", () => context.rect(228, 150, 12, 70));
+  outlined(context, "#1d0a36", () => context.roundRect(8, 12, 284, 142, 10));
+  context.save();
+  context.shadowColor = "rgba(255, 63, 164, .9)";
+  context.shadowBlur = 14;
+  context.strokeStyle = "#ff5fa8";
+  context.lineWidth = 4;
+  context.strokeRect(20, 24, 260, 118);
+  context.font = '400 58px "Monoton", "Exo 2", sans-serif';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#ffd6ec";
+  context.fillText("VELA47", 150, 72);
+  context.shadowColor = "rgba(34, 228, 240, .9)";
+  context.font = '700 18px "Exo 2", sans-serif';
+  context.fillStyle = "#a8f4ff";
+  context.fillText("AGENTS · DOCUMENTS · CODE", 150, 120);
+  context.restore();
+}
+
+// A blimp: a lavender envelope, fins, a gondola and a glowing screen with the name.
+function paintBlimp(context) {
+  outlined(context, "#8a5aa8", () => {
+    context.moveTo(30, 52);
+    context.lineTo(6, 24);
+    context.lineTo(22, 22);
+    context.lineTo(48, 44);
+    context.closePath();
+  });
+  outlined(context, "#8a5aa8", () => {
+    context.moveTo(30, 62);
+    context.lineTo(6, 92);
+    context.lineTo(22, 94);
+    context.lineTo(48, 70);
+    context.closePath();
+  });
+  const body = context.createLinearGradient(0, 14, 0, 104);
+  body.addColorStop(0, "#f4e6ff");
+  body.addColorStop(0.6, "#c7a6e6");
+  body.addColorStop(1, "#7a4c9e");
+  outlined(context, body, () => context.ellipse(140, 58, 112, 44, 0, 0, Math.PI * 2));
+  outlined(context, "#5a3a7e", () => context.roundRect(118, 98, 46, 14, 5));
+  outlined(context, "#1d0a36", () => context.roundRect(84, 38, 112, 36, 6));
+  context.save();
+  context.shadowColor = "rgba(255, 63, 164, .9)";
+  context.shadowBlur = 10;
+  context.font = '400 26px "Monoton", "Exo 2", sans-serif';
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#ffd6ec";
+  context.fillText("VELA47", 140, 57);
+  context.restore();
+}
+
+function spriteOf(width, height, paint) {
+  const sprite = document.createElement("canvas");
+  sprite.width = width;
+  sprite.height = height;
+  paint(sprite.getContext("2d"));
+  return sprite;
+}
+
+let carSprites = {};
+let skaterSprites = [];
+let billboardSprite = null;
+let blimpSprite = null;
+
+function paintLifeSprites() {
+  paintTailGlow();
+  carSprites = { rear: spriteOf(240, 130, paintCarRear), front: spriteOf(240, 130, paintCarFront) };
+  skaterSprites = [0, 1].map((stride) => spriteOf(46, 80, (context) => paintSkater(context, stride)));
+  billboardSprite = spriteOf(300, 222, paintBillboard);
+  blimpSprite = spriteOf(256, 116, paintBlimp);
+}
+
+// Where a thing X road half widths from the centre line, z ahead, stands on screen,
+// and how near it is (1 at the bottom of the screen).
+function roadProject(x, z) {
+  const depth = sceneHeight - roadEndY;
+  const y = roadEndY + depth / z;
+  const { nearness, road } = roadAt(y);
+  return { x: sceneWidth / 2 + x * road, y, nearness, road };
+}
+
+// The slots a repeating thing fills along the road: every period ahead, moving with the
+// road, each with a stable id for its place so its looks do not change as it nears.
+function* roadSlots(period, count, offset = 0) {
+  const shifted = travel + offset;
+  const phase = shifted % period;
+  const passed = Math.floor(shifted / period);
+  for (let slot = count - 1; slot >= 0; slot -= 1) {
+    const z = (slot + 1) * period - phase;
+    if (z <= 0.3) continue;
+    const point = roadProject(0, z);
+    if (point.y < sandY + 3) continue;
+    yield { z, id: passed + slot, fade: Math.min(1, (point.y - sandY) / ((sceneHeight - roadEndY) * 0.06)) };
+  }
+}
+
+function roadQuad(points) {
+  sceneContext.beginPath();
+  points.forEach(([x, z], index) => {
+    const point = roadProject(x, z);
+    if (index) sceneContext.lineTo(point.x, point.y);
+    else sceneContext.moveTo(point.x, point.y);
+  });
+  sceneContext.closePath();
+}
+
+// Sidewalk slabs and a pink and white curb that run with the road, and on the asphalt
+// cracks, manhole covers and arrows painted in the lane ahead.
+function drawRoadSurface() {
+  for (const { z, id, fade } of roadSlots(0.22, 30)) {
+    sceneContext.globalAlpha = fade;
+    for (const side of [-1, 1]) {
+      const near = roadProject(side, z);
+      const far = roadProject(side, z + 0.22);
+      const outer = roadAt(near.y).sidewalk;
+      sceneContext.strokeStyle = "rgba(110, 40, 90, .35)";
+      sceneContext.lineWidth = Math.max(0.6, near.nearness * 2);
+      sceneContext.beginPath();
+      sceneContext.moveTo(near.x, near.y);
+      sceneContext.lineTo(sceneWidth / 2 + side * outer, near.y);
+      sceneContext.stroke();
+      sceneContext.strokeStyle = id % 2 ? "#fff1f6" : "#ff6fb0";
+      sceneContext.lineWidth = Math.max(1, near.nearness * 7);
+      sceneContext.beginPath();
+      sceneContext.moveTo(near.x + side * near.nearness * 4, near.y);
+      sceneContext.lineTo(far.x + side * far.nearness * 4, far.y);
+      sceneContext.stroke();
+    }
+  }
+
+  for (const { z, id, fade } of roadSlots(1.7, 6, 0.4)) {
+    const random = seeded(id * 31 + 7);
+    sceneContext.globalAlpha = fade * 0.8;
+    sceneContext.strokeStyle = "rgba(8, 3, 16, .55)";
+    sceneContext.lineWidth = Math.max(0.6, roadProject(0, z).nearness * 2.2);
+    sceneContext.beginPath();
+    let x = (random() * 2 - 1) * 0.8;
+    let depth = z;
+    const start = roadProject(x, depth);
+    sceneContext.moveTo(start.x, start.y);
+    for (let bend = 0; bend < 4; bend += 1) {
+      x += (random() - 0.5) * 0.25;
+      depth += 0.06 + random() * 0.08;
+      const point = roadProject(x, depth);
+      sceneContext.lineTo(point.x, point.y);
+    }
+    sceneContext.stroke();
+  }
+
+  for (const { z, fade } of roadSlots(3.1, 4, 1.1)) {
+    const point = roadProject(-0.42, z);
+    const radius = point.road * 0.12;
+    sceneContext.globalAlpha = fade;
+    sceneContext.fillStyle = "#1d1530";
+    sceneContext.strokeStyle = "rgba(255, 200, 230, .35)";
+    sceneContext.lineWidth = Math.max(0.6, point.nearness * 2);
+    sceneContext.beginPath();
+    sceneContext.ellipse(point.x, point.y, radius, radius * 0.3, 0, 0, Math.PI * 2);
+    sceneContext.fill();
+    sceneContext.stroke();
+  }
+
+  for (const { z, fade } of roadSlots(2.6, 5, 2)) {
+    sceneContext.globalAlpha = fade * 0.85;
+    sceneContext.fillStyle = "#fff6fa";
+    roadQuad([[0.44, z], [0.52, z], [0.52, z + 0.16], [0.6, z + 0.16], [0.48, z + 0.26], [0.36, z + 0.16], [0.44, z + 0.16]]);
+    sceneContext.fill();
+  }
+  sceneContext.globalAlpha = 1;
+}
+
+const ONCOMING = [{ start: 3, speed: 2.4 }, { start: 8.5, speed: 2.1 }];
+
+function drawCar(sprite, point, lights, glowColor) {
+  const width = point.road * 0.62;
+  const height = width * sprite.height / sprite.width;
+  sceneContext.drawImage(sprite, point.x - width / 2, point.y - height, width, height);
+  const glow = width * 0.42;
+  for (const fraction of lights) {
+    const x = point.x - width / 2 + width * fraction;
+    const y = point.y - height * 0.4;
+    sceneContext.drawImage(glowColor, x - glow / 2, y - glow / 2, glow, glow);
+  }
+}
+
+let tailGlow = null;
+
+function paintTailGlow() {
+  tailGlow = spriteOf(64, 64, (context) => {
+    const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, "rgba(255, 90, 110, .9)");
+    gradient.addColorStop(1, "rgba(255, 60, 90, 0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 64, 64);
+  });
+}
+
+// One car ahead in our lane, keeping its distance with its tail lights on, and cars
+// coming the other way with their headlights throwing light on the road before them.
+function drawTraffic(time) {
+  const seconds = time / 1000;
+  const cars = [];
+  for (const car of ONCOMING) {
+    const period = 11;
+    const raw = car.start - travel - car.speed * seconds;
+    const z = ((raw % period) + period) % period + 0.35;
+    cars.push({ z, oncoming: true });
+  }
+  cars.push({ z: 2.2 + 0.35 * Math.sin(seconds * 0.23), oncoming: false });
+  cars.sort((a, b) => b.z - a.z);
+
+  for (const car of cars) {
+    const point = roadProject(car.oncoming ? -0.48 : 0.48, car.z);
+    if (point.y < sandY + 3) continue;
+    sceneContext.globalAlpha = Math.min(1, (point.y - sandY) / ((sceneHeight - roadEndY) * 0.06));
+    if (car.oncoming) {
+      const beam = sceneContext.createLinearGradient(0, point.y, 0, point.y + point.road * 0.9);
+      beam.addColorStop(0, "rgba(255, 246, 200, .32)");
+      beam.addColorStop(1, "rgba(255, 246, 200, 0)");
+      sceneContext.fillStyle = beam;
+      sceneContext.beginPath();
+      sceneContext.moveTo(point.x - point.road * 0.26, point.y);
+      sceneContext.lineTo(point.x + point.road * 0.26, point.y);
+      sceneContext.lineTo(point.x + point.road * 0.5, point.y + point.road * 0.9);
+      sceneContext.lineTo(point.x - point.road * 0.5, point.y + point.road * 0.9);
+      sceneContext.fill();
+      drawCar(carSprites.front, point, [0.19, 0.81], lampGlow);
+    } else {
+      const shine = sceneContext.createLinearGradient(0, point.y, 0, point.y + point.road * 0.35);
+      shine.addColorStop(0, "rgba(255, 60, 90, .3)");
+      shine.addColorStop(1, "rgba(255, 60, 90, 0)");
+      sceneContext.fillStyle = shine;
+      sceneContext.fillRect(point.x - point.road * 0.28, point.y, point.road * 0.56, point.road * 0.35);
+      drawCar(carSprites.rear, point, [0.2, 0.8], tailGlow);
+    }
+  }
+  sceneContext.globalAlpha = 1;
+}
+
+// Two roller skaters on the sidewalks, slower than the drive, so they come back
+// towards the viewer and pass.
+function drawSkaters(time) {
+  const seconds = time / 1000;
+  for (const [side, start] of [[1, 2], [-1, 5.5]]) {
+    const period = 9;
+    const raw = start - travel + 0.25 * seconds;
+    const z = ((raw % period) + period) % period + 0.45;
+    const point = roadProject(side * 1.16, z);
+    if (point.y < sandY + 3) continue;
+    const sprite = skaterSprites[Math.floor(seconds * 3 + start) % 2];
+    const height = sceneHeight * 0.1 * point.nearness;
+    const width = height * sprite.width / sprite.height;
+    sceneContext.globalAlpha = Math.min(1, (point.y - sandY) / ((sceneHeight - roadEndY) * 0.06));
+    sceneContext.drawImage(sprite, point.x - width / 2, point.y - height, width, height);
+  }
+  sceneContext.globalAlpha = 1;
+}
+
+function drawBillboards() {
+  for (const { z, id, fade } of roadSlots(7.5, 3, 3)) {
+    const side = id % 2 ? 1 : -1;
+    const point = roadProject(side * 2.1, z);
+    const height = sceneHeight * 0.26 * point.nearness;
+    const width = height * billboardSprite.width / billboardSprite.height;
+    sceneContext.globalAlpha = fade;
+    sceneContext.drawImage(billboardSprite, point.x - width / 2, point.y - height, width, height);
+  }
+  sceneContext.globalAlpha = 1;
+}
+
+// Gulls gliding over the sea, wings flapping now and then.
+const GULLS = [
+  { start: 0.1, y: 0.62, speed: 22, size: 7, phase: 0 },
+  { start: 0.18, y: 0.66, speed: 22, size: 6, phase: 1.2 },
+  { start: 0.6, y: 0.5, speed: -15, size: 9, phase: 2.1 },
+  { start: 0.82, y: 0.72, speed: 30, size: 5, phase: 3.3 },
+  { start: 0.4, y: 0.8, speed: -26, size: 5, phase: 4.4 },
+];
+
+function drawGulls(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  sceneContext.strokeStyle = "#2a0f3a";
+  sceneContext.lineCap = "round";
+  sceneContext.lineWidth = 1.6;
+  for (const gull of GULLS) {
+    const span = sceneWidth + 80;
+    const x = ((gull.start * sceneWidth + gull.speed * seconds) % span + span) % span - 40;
+    const y = horizonY * gull.y + Math.sin(seconds * 0.7 + gull.phase) * 6;
+    const flap = Math.sin(seconds * 7 + gull.phase) * 0.6;
+    const size = gull.size;
+    sceneContext.beginPath();
+    sceneContext.moveTo(x - size, y - size * (0.25 + flap * 0.5));
+    sceneContext.quadraticCurveTo(x - size * 0.45, y - size * 0.55, x, y);
+    sceneContext.quadraticCurveTo(x + size * 0.45, y - size * 0.55, x + size, y - size * (0.25 + flap * 0.5));
+    sceneContext.stroke();
+  }
+}
+
+function drawBlimp(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  const width = Math.min(220, sceneWidth * 0.13);
+  const height = width * blimpSprite.height / blimpSprite.width;
+  const span = sceneWidth + width * 2;
+  const x = ((sceneWidth * 0.15 + seconds * 9) % span) - width;
+  const y = sceneHeight * 0.1 + Math.sin(seconds * 0.5) * 4;
+  sceneContext.drawImage(blimpSprite, x, y, width, height);
+  if (Math.floor(seconds * 1.2) % 2) {
+    sceneContext.drawImage(tailGlow, x + width * 0.55 - 6, y + height * 0.92 - 6, 12, 12);
+  }
+}
+
+// Warm specks of dust drifting up through the lamp light.
+let dust = [];
+
+function placeDust() {
+  const random = seeded(606);
+  dust = Array.from({ length: 46 }, () => ({
+    x: random(),
+    y: random(),
+    size: 1 + random() * 1.8,
+    speed: 4 + random() * 10,
+    sway: 6 + random() * 14,
+    phase: random() * Math.PI * 2,
+  }));
+}
+
+function drawDust(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  const top = sandY;
+  const range = sceneHeight - top;
+  for (const speck of dust) {
+    const y = top + ((speck.y * range - speck.speed * seconds) % range + range) % range;
+    const x = speck.x * sceneWidth + Math.sin(seconds * 0.6 + speck.phase) * speck.sway;
+    const twinkle = 0.25 + 0.6 * Math.abs(Math.sin(seconds * 1.3 + speck.phase));
+    sceneContext.fillStyle = `rgba(255, 224, 160, ${twinkle})`;
+    sceneContext.fillRect(x, y, speck.size, speck.size);
+  }
+}
+
+// The large palms in the foreground, each a sprite that sways gently about its base.
+let foregroundPalms = [];
+
+function paintForegroundPalms() {
+  const palm = Math.min(sceneHeight * 0.78, 700);
+  foregroundPalms = [[0.035, palm, 0.55, 0], [0.97, palm * 0.92, -0.5, 1.7]].map(([at, height, lean, phase]) => {
+    const sprite = spriteOf(Math.ceil(height * 1.8), Math.ceil(height * 1.3), (context) => {
+      paintPalm(context, height * 0.9, height * 1.3, height, lean, true);
+    });
+    return { sprite, x: sceneWidth * at, y: sceneHeight + 10, phase };
+  });
+}
+
+function drawForegroundPalms(time) {
+  const seconds = REDUCED_MOTION ? 0 : time / 1000;
+  for (const palm of foregroundPalms) {
+    const angle = Math.sin(seconds * 0.6 + palm.phase) * 0.012 + Math.sin(seconds * 1.7 + palm.phase) * 0.004;
+    sceneContext.save();
+    sceneContext.translate(palm.x, palm.y);
+    sceneContext.rotate(angle);
+    sceneContext.drawImage(palm.sprite, -palm.sprite.width / 2, -palm.sprite.height);
+    sceneContext.restore();
+  }
+}
+
 // ---------- the road ----------
 
 // A thing at depth z stands at roadEnd + depth / z, so the lane marks, lamps and palms
@@ -1021,12 +1594,24 @@ function drawRoadside() {
     for (const side of [-1, 1]) {
       const x = centerX + side * (road + (sidewalk - road) * 0.55);
       if (isLamp) {
+        const pool = road * 0.9;
+        sceneContext.save();
+        sceneContext.translate(x - side * road * 0.25, y);
+        sceneContext.scale(1, 0.28);
+        sceneContext.globalAlpha *= 0.55;
+        sceneContext.drawImage(lampGlow, -pool / 2, -pool / 2, pool, pool);
+        sceneContext.restore();
         drawLamp(x, y, nearness, side);
       } else {
         const sprite = palmSprites[side < 0 ? 0 : 1];
         const height = sceneHeight * 0.36 * nearness;
         const width = height * sprite.width / sprite.height;
-        sceneContext.drawImage(sprite, x - width / 2, y - height, width, height);
+        const sway = REDUCED_MOTION ? 0 : Math.sin(lastFrame / 1000 * 0.9 + item + side) * 0.02;
+        sceneContext.save();
+        sceneContext.translate(x, y);
+        sceneContext.rotate(sway);
+        sceneContext.drawImage(sprite, -width / 2, -height, width, height);
+        sceneContext.restore();
       }
     }
   }
@@ -1288,7 +1873,9 @@ function drawCity(time) {
   sceneContext.drawImage(skyLayer.canvas, 0, 0);
   drawStars(time);
   drawShootingStar(time);
+  drawBlimp(time);
   drawClouds(time);
+  drawGulls(time);
   drawGlints(time);
   drawVessels(time);
   sceneContext.drawImage(cityLayer.canvas, 0, 0);
@@ -1373,7 +1960,7 @@ function travelToCity() {
 // ---------- frames ----------
 
 function paintLayers() {
-  for (const layer of [skyLayer, landLayer, foregroundLayer, cityLayer]) {
+  for (const layer of [skyLayer, landLayer, cityLayer]) {
     layer.canvas.width = sceneWidth;
     layer.canvas.height = sceneHeight;
   }
@@ -1385,7 +1972,7 @@ function paintLayers() {
   paintSun(skyLayer.context);
   paintSea(skyLayer.context);
   paintLand(landLayer.context);
-  paintForeground(foregroundLayer.context);
+  paintForegroundPalms();
   cityPainted = false;
   if (mode !== "drive") ensureCity();
 }
@@ -1394,14 +1981,21 @@ function drawScene(time) {
   sceneContext.drawImage(skyLayer.canvas, 0, 0);
   drawStars(time);
   drawShootingStar(time);
+  drawBlimp(time);
   drawClouds(time);
+  drawGulls(time);
   drawGlints(time);
   drawVessels(time);
   sceneContext.drawImage(landLayer.canvas, 0, 0);
   drawBeacons(time);
+  drawRoadSurface();
   drawLaneMarks();
+  drawBillboards();
+  drawTraffic(time);
+  drawSkaters(time);
   drawRoadside();
-  sceneContext.drawImage(foregroundLayer.canvas, 0, 0);
+  drawDust(time);
+  drawForegroundPalms(time);
 }
 
 function resizeScene() {
@@ -1411,6 +2005,7 @@ function resizeScene() {
   placeStars();
   placeClouds();
   placeGlints();
+  placeDust();
   drawFrame(performance.now());
 }
 
@@ -1437,6 +2032,14 @@ if (sceneContext) {
     resizeTimer = setTimeout(resizeScene, 120);
   });
   paintSprites();
+  paintLifeSprites();
+  document.fonts?.ready.then(() => {
+    paintLifeSprites();
+    if (cityPainted) {
+      cityPainted = false;
+      if (mode !== "drive") ensureCity();
+    }
+  });
   resizeScene();
   nextShootingStar = performance.now() + 3000;
   if (!REDUCED_MOTION) requestAnimationFrame(animateScene);
