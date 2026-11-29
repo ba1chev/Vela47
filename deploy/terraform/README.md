@@ -7,7 +7,7 @@ The infrastructure of Vela47, laid out after [terraform-kickstart](https://githu
     │   ├── local                       # app, database, sandbox (compose project), built by local/docker
     │   └── aws                         # app, sandbox (Lambda), built once per release by the delivery workflow
     ├── pipeline                        # release rules, plan guard, rollout and smoke test the workflows run
-    ├── release.yaml                    # the release the current commit becomes (docs/release_process.md)
+    ├── release.yaml                    # the release the current commit becomes (docs/operations/release_process.md)
     └── terraform
         ├── environments
         │   ├── local
@@ -37,11 +37,11 @@ The infrastructure of Vela47, laid out after [terraform-kickstart](https://githu
 | Applied by | you | the pipeline, on every release | the pipeline, after an approval | the pipeline, after an approval |
 | State | local | `dev/<root>/` in S3 | `staging/<root>/` in S3 | `prod/<root>/` in S3 |
 
-dev is as cheap as the architecture allows: one t4g.small that ECS scales to 0 outside office hours, a NAT instance instead of a NAT gateway, a Single-AZ database stopped at night, rolling deployments. staging and prod are the same modules with the same values: two t4g.medium in two zones, a NAT gateway, a Multi-AZ database with 14 days of backups and deletion protection, canary deployments. A unit test keeps staging and prod identical apart from their name, domain and address range. `docs/change_management.md` has the full comparison.
+dev is as cheap as the architecture allows: one t4g.small that ECS scales to 0 outside office hours, a NAT instance instead of a NAT gateway, a Single-AZ database stopped at night, rolling deployments. staging and prod are the same modules with the same values: two t4g.medium in two zones, a NAT gateway, a Multi-AZ database with 14 days of backups and deletion protection, canary deployments. A unit test keeps staging and prod identical apart from their name, domain and address range. `docs/operations/change_management.md` has the full comparison.
 
 ## Order
 
-The root modules read each other's outputs through `terraform_remote_state`, so they are applied in this order and destroyed in reverse (`docs/deployment_order.md`):
+The root modules read each other's outputs through `terraform_remote_state`, so they are applied in this order and destroyed in reverse (`docs/operations/deployment_order.md`):
 
 1. `shared/s3_state`, `shared/iam`, `shared/artifacts`, `shared/ecr`: once, by hand, with `deploy/bootstrap.sh`
 2. `<environment>/vpc/eu-central-1`
