@@ -22,7 +22,7 @@ class ContextWindowOperationTruncate(ContextWindowOperation):
     def apply(self, messages: list[MessageBase]) -> list[MessageBase]:
         result = []
         for msg in messages:
-            content = msg.content if isinstance(msg.content, str) else str(msg.content)
+            content = msg.text
             if len(content) > self._max_chars:
                 content = content[:self._max_chars]
             result.append(msg.model_copy(update = {"content": content}))
