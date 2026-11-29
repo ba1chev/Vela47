@@ -1,5 +1,5 @@
 # Continuous integration: every pull request into main is checked here before it may be merged.
-# Nothing in it touches AWS. See docs/release_process.md for the whole flow.
+# Nothing in it touches AWS. See docs/operations/release_process.md for the whole flow.
 name: CI
 
 on:
@@ -25,7 +25,7 @@ jobs:
           if [[ "$BRANCH" =~ ^(feature|fix|infra|hotfix|docs)/[a-z0-9][a-z0-9._-]*$ || "$BRANCH" =~ ^dependabot/ ]]; then
             echo "$BRANCH follows the naming rules"
           else
-            echo "::error::Branch '$BRANCH' must be named <feature|fix|infra|hotfix|docs>/<lowercase-words> (docs/release_process.md)"
+            echo "::error::Branch '$BRANCH' must be named <feature|fix|infra|hotfix|docs>/<lowercase-words> (docs/operations/release_process.md)"
             exit 1
           fi
 
