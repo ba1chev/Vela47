@@ -3,7 +3,7 @@
 # anything a subagent's code needs at run time has to be installed here, at build time.
 # checkov:skip=CKV_DOCKER_2:The containers only sleep until a command is run in them
 # checkov:skip=CKV_DOCKER_3:Known limitation, the local sandbox runs as root (see DOCUMENTATION.md, Known limitations)
-FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
