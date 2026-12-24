@@ -4,7 +4,7 @@
 # at build time. Built for arm64, the architecture the function runs on.
 # checkov:skip=CKV_DOCKER_2:A Lambda function has no health check
 # checkov:skip=CKV_DOCKER_3:Lambda runs the function as its own unprivileged user
-FROM public.ecr.aws/lambda/python:3.15@sha256:ff118eaa5fb0e4a322ae28c5b8a7337f5396eaca5f34d613b904b444f8a32dc0
+FROM public.ecr.aws/lambda/python:3.15@sha256:cb07232b2c06ad9e488d0f14b1837fc4c86151e5d5b6f215c7c0eecfa58c4811
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
