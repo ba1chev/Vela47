@@ -22,7 +22,7 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          if [[ "$BRANCH" =~ ^(feature|fix|infra|hotfix|docs)/[a-z0-9][a-z0-9._-]*$ || "$BRANCH" =~ ^dependabot/ ]]; then
+          if [[ "$BRANCH" =~ ^(feature|fix|infra|hotfix|docs)/[a-z0-9][a-z0-9._-]*$ ]]; then
             echo "$BRANCH follows the naming rules"
           else
             echo "::error::Branch '$BRANCH' must be named <feature|fix|infra|hotfix|docs>/<lowercase-words> (docs/operations/release_process.md)"
