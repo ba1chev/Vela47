@@ -128,7 +128,7 @@ About 19,000 lines of Python in 560 files, one class per file, plus a plain HTML
 
 - Classes are named after what they are and files after their class; every package re-exports its contents in dependency order.
 - Every Pydantic field carries a description, and records such as conversations, documents, policies and security verdicts are frozen.
-- Configuration is read in one place, and every dependency version is pinned and kept up to date by Dependabot.
+- Configuration is read in one place, and every dependency version is pinned.
 - About 1,600 unit tests run in five seconds without network, models or containers, using fakes rather than mocks. Live evaluations run both agents end to end, scored by objective checks and a larger model as judge.
 - Pre-commit hooks and CI run the tests, Terraform formatting and validation, tflint, terraform-docs and Checkov.
 
@@ -141,7 +141,7 @@ How changes reach AWS is written down as process documents in `docs/`, starting 
 | [Release process](docs/operations/release_process.md) | How a change travels from a branch to production: continuous integration on every pull request, a versioned release built once on merge, and its promotion to dev, staging and prod, with rollback, teardown and hotfixes |
 | [Change management](docs/operations/change_management.md) | What differs between the three environments, the kinds of change a release declares (infrastructure, database), the release patterns they require and who approves what |
 | [Deployment order](docs/operations/deployment_order.md) | The Terraform root modules of the account and of each environment, the order they are applied in and the reverse order they are destroyed in |
-| [Dependency management](docs/operations/dependency_management.md) | Where every dependency is pinned (packages, base images, Terraform providers, actions) and how Dependabot updates reach a release |
+| [Dependency management](docs/operations/dependency_management.md) | Where every dependency is pinned (packages, base images, Terraform providers, actions) and how updates reach a release |
 | [OpenID Connect](docs/operations/open_id_connect.md) | How the workflows reach AWS without stored keys: the role they assume, its trust policy and its permissions |
 
 ## Running locally

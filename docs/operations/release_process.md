@@ -21,7 +21,6 @@ A release is built once and promoted unchanged: dev at once, staging after an ap
 | `infra/<name>` | Terraform, images, workflows, the pipeline |
 | `hotfix/<name>` | an urgent fix of what runs in prod, merged and promoted at once |
 | `docs/<name>` | documentation only, never a release |
-| `dependabot/...` | dependency updates opened by Dependabot |
 
 `<name>` is lower case, words joined by `-`. CI rejects any other branch name.
 
