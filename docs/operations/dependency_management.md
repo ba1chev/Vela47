@@ -1,6 +1,6 @@
 # Dependency management
 
-Every dependency is pinned to an exact version or digest, so a build is repeatable and an update is a visible, reviewed change. Dependabot proposes the updates (`.github/dependabot.yml`), weekly and grouped per ecosystem.
+Every dependency is pinned to an exact version or digest, so a build is repeatable and an update is a visible, reviewed change. Updates are made by hand; no bot proposes them.
 
 ## What is pinned where
 
@@ -22,7 +22,7 @@ A package another one pulls in is pinned too when a new release of it breaks the
 
 ## Updating
 
-1. Dependabot opens a pull request, or you change a pin by hand on a `fix/` or `infra/` branch.
+1. Change the pin by hand on a `fix/` or `infra/` branch.
 2. An update of what runs on AWS (Python packages, images, providers) is a release. Raise the patch version in `deploy/release.yaml` on the same branch. A provider update counts as `infrastructure: additive` only if the plan changes something.
 3. CI checks it like any other change, and the release is promoted through dev and staging before prod.
 
